@@ -121,6 +121,43 @@ correlated samples.\\[-0.1em]
 \textbf{Scope:} BSW 50 nm aligned single-grain inputs, considered here as candidates for later multigrain simulations.
 #+end_export
 
+# Sources: ../../BSW_data_generation/generate_data.py
+# Sources: ../../BSW_data_generation/README.md
+# Sources: ../evaluate_materials/run_evaluate_properties.slurm
+# Sources: ../evaluate_materials/compute_evaluations.py
+* BSW and the current workflow use different field protocols
+#+begin_export latex
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{p{0.25\linewidth}p{0.28\linewidth}p{0.37\linewidth}}
+\toprule
+Quantity & BSW & Default in \texttt{evaluate\_materials} \\
+\midrule
+Start field & $+1\,\mathrm{T}$ & $+1.5\,\mu_0H_K$ \\
+End-field limit & $-10\,\mathrm{T}$ & $-1.5\,\mu_0H_K$ \\
+Field increment & $-5\,\mathrm{mT}$ & $-3\,\mu_0H_K/400$ \\
+Nominal grid & up to $2201$ points & $401$ points \\
+Early stopping & $J_\parallel\leq-0.5J_s$ & none \\
+Field direction & $[0,\,0.01745,\,0.99984]$ & $[0,\,0,\,1]$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{-0.45em}
+{\centering\small $\displaystyle \mu_0H_K=\frac{2\mu_0K_1}{J_s}$\par}
+\vspace{-0.1em}
+\begin{alertblock}{Decision required before production}
+\small
+The completed pilot validates the technical pipeline, not BSW protocol equivalence. Fix the field grid and stopping
+rule before selecting and simulating the 10,000-point dataset.
+\end{alertblock}
+
+\note{\textbf{Sources:} BSW \texttt{generate\_data.py} and README; \texttt{evaluate\_materials}
+Slurm and compute scripts. BSW additionally uses \texttt{tol\_fun=1e-10}; the current evaluate-materials default is
+\texttt{1e-8}.}
+#+end_export
+
 # Sources: examples/evaluate_materials/analyze_evaluations.py
 # Sources: examples/evaluate_materials/compute_evaluations.py
 * Ensemble averaging separates structure from material response
@@ -144,11 +181,17 @@ validated; the next benchmark will time three material points across all ten str
 # Sources: runtime_snapshots/point32_ensemble10_job386127/summary.txt
 # Sources: runtime_snapshots/point32_ensemble10_job386127/solver_summary_per_structure.csv
 # Sources: runtime_snapshots/point32_ensemble10_job386127/evaluations/evaluation_summary_scalars.csv
+# Sources: ../evaluate_materials/run_evaluate_properties.slurm
 * Ten structures expose the switching spread
 #+begin_export latex
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.72\textwidth}
 \includegraphics[width=\linewidth]{images/point32_ensemble_snapshot.pdf}
+
+\vspace{0.15em}
+\scriptsize\textbf{Field sweep} (default in \texttt{evaluate\_materials}; $401$ points):\\[-0.15em]
+$\mu_0H_{\max}=+13.213\,\mathrm{T}$; $\mu_0H_{\min}=-13.213\,\mathrm{T}$;
+$\Delta(\mu_0H)=-0.0661\,\mathrm{T}$
 \end{column}
 \begin{column}{0.26\textwidth}
 \small
@@ -174,7 +217,9 @@ Loops: $74$--$146\,\mathrm{s}$
 \end{column}
 \end{columns}
 
-\note{\textbf{Sources:} Job 386127 summary, per-structure solver metrics, ensemble scalar CSV, and ten stored \texttt{isotrop.mh} curves.}
+\note{\textbf{Sources:} Job 386127 summary, per-structure solver metrics, ensemble scalar CSV, ten stored
+\texttt{isotrop.mh} curves, and the default field sweep in \texttt{run\_evaluate\_properties.slurm}. The displayed
+field values are those resulting for material point 32.}
 #+end_export
 
 # Sources: examples/evaluate_materials/analyze_evaluations.py
@@ -191,8 +236,32 @@ Loops: $74$--$146\,\mathrm{s}$
 \item[Diagnostic] A plot compares every structure with the ensemble-average curve.
 \end{description}
 
-\begin{alertblock}{Current boundary}
+\begin{alertblock}{Current boundary \textcolor{green!50!black}{[Resolved]}}
 $BH_{\max}$ is not yet derived by \texttt{evaluate\_materials}. The stored average curve permits later
 extraction; \texttt{benchmark\_1} already contains a separate implementation.
 \end{alertblock}
+#+end_export
+
+* Production status: the field protocol remains open
+#+begin_export latex
+\small
+\renewcommand{\arraystretch}{1.02}
+\begin{tabular}{p{0.20\linewidth}p{0.72\linewidth}}
+\toprule
+Item & Current production status \\
+\midrule
+Field protocol & \textbf{Open: BSW or Tom's field protocol?} Compare the fixed and $H_K$-scaled sweeps; lock direction, tolerance, and stopping. \\
+Ensemble size & \textbf{Fixed:} ten reproducible eight-grain structures reused for every material point. \\
+Sample selection & \textbf{Fixed:} accepted BSW sample set with source ID and $J_s=\mu_0M_s$ conversion retained. \\
+Output contract & \textbf{Fixed:} inputs, individual and mean curves, $H_c$, $J_r$, $BH_{\max}$, and runtime; no VTU fields, potentials, or routine plots. \\
+\bottomrule
+\end{tabular}
+
+\begin{alertblock}{Production gate}
+Resolve the field protocol, then validate a 50-point run. Release 10,000 points only after target reproducibility,
+runtime, and storage are accepted.
+\end{alertblock}
+
+\note{This slide consolidates the open decisions identified from the BSW protocol, the current
+\texttt{evaluate\_materials} workflow, the one-point ensemble pilot, and the intended machine-learning dataset.}
 #+end_export
