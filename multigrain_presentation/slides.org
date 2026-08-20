@@ -92,6 +92,35 @@ The input relation is $J_s=\mu_0 M_s$.
 \end{exampleblock}
 #+end_export
 
+# Sources: ../BSW_data_generation/generate_data.py
+# Sources: ../BSW_data_generation/README.md
+# Sources: ../BSW_data_generation/collect_data.py
+# Sources: ../intrinsic_parmater_samples/single_grain_cube_50nm_aligned.csv
+* Uniform proposals become a constrained sample (taken from BSW)
+#+begin_export latex
+\begin{center}
+\includegraphics[width=0.68\linewidth]{../intrinsic_parmater_samples/intrinsic_parameter_histograms.png}
+\end{center}
+\vspace{-1.0em}
+
+\begin{center}
+\large
+\centering
+$l_A=\sqrt{\frac{2A}{\mu_0M_s^2}},\qquad l_K=\sqrt{\frac{A}{K_1}}$
+\end{center}
+\vspace{-0.6em}
+
+\scriptsize
+\textbf{Definitions:} $A$ exchange stiffness; $M_s$ saturation magnetization; $K_1$ uniaxial anisotropy;
+$\mu_0$ vacuum permeability.\\[-0.1em]
+\textbf{Uniform proposal:} independent linear-uniform sampling within $J_s=\mu_0M_s\in[0.1,5]\,\mathrm{T}$,
+$A\in[0.1,10]\,\mathrm{pJ/m}$, and $K_1\in[0.01,10]\,\mathrm{MJ/m^3}$.\\[-0.1em]
+\textbf{Acceptance:} retain only candidates with $l_A,l_K\geq1\,\mathrm{nm}$.\\[-0.1em]
+\textbf{Consequence:} large $M_s$ or $K_1$ with insufficient $A$ is rejected, producing skewed,
+correlated samples.\\[-0.1em]
+\textbf{Scope:} BSW 50 nm aligned single-grain inputs, considered here as candidates for later multigrain simulations.
+#+end_export
+
 # Sources: examples/evaluate_materials/analyze_evaluations.py
 # Sources: examples/evaluate_materials/compute_evaluations.py
 * Ensemble averaging separates structure from material response
