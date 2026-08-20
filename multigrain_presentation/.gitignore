@@ -1,0 +1,21 @@
+# Local environments and operating-system metadata
+.DS_Store
+.pixi/
+
+# Org/LaTeX build products
+_minted/
+_minted-*/
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.nav
+*.out
+*.snm
+*.synctex.gz
+*.toc
+*.vrb
+slides.tex
+
+# Local benchmark evidence used while preparing the deck
+runtime_snapshots/

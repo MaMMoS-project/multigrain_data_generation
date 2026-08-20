@@ -1,0 +1,21 @@
+# macOS metadata
+.DS_Store
+**/.DS_Store
+
+# Python and notebook caches
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Local environments
+.pixi/
+
+# Scheduler and runtime logs
+logs/
+slurm-*.out
+slurm-*.err
+
+# Large generated simulation workspaces
+runs/
+simulation_runs/
+outputs/
