@@ -1,0 +1,25 @@
+subset,row_start,row_stop,expected_model,reference_model,sample_count,proposal_seed,proposal_count,acceptance_rate,section,quantity,metric,statistic,p_value,p_value_holm,reject_at_alpha,notes
+first_8008,1,8008,linear,linear,8008,20260831,19724,0.4060028391806936,marginal_ks,Ms,two_sample_KS,0.014735264735264736,0.34958575784926776,1.0,0,alpha=0.05; Holm correction across five tests
+first_8008,1,8008,linear,linear,8008,20260831,19724,0.4060028391806936,marginal_ks,A,two_sample_KS,0.01073926073926074,0.7449873592335875,1.0,0,alpha=0.05; Holm correction across five tests
+first_8008,1,8008,linear,linear,8008,20260831,19724,0.4060028391806936,marginal_ks,K1,two_sample_KS,0.009615384615384616,0.8529532029557254,1.0,0,alpha=0.05; Holm correction across five tests
+first_8008,1,8008,linear,linear,8008,20260831,19724,0.4060028391806936,marginal_ks,l_A,two_sample_KS,0.009865134865134866,0.8306895562140575,1.0,0,alpha=0.05; Holm correction across five tests
+first_8008,1,8008,linear,linear,8008,20260831,19724,0.4060028391806936,marginal_ks,l_K,two_sample_KS,0.008741258741258742,0.9196727358442389,1.0,0,alpha=0.05; Holm correction across five tests
+first_8008,1,8008,linear,linear,8008,20260831,19724,0.4060028391806936,joint_distribution,Js:A:K1,sliced_wasserstein_permutation,0.0031916995081083654,0.89,,0,alpha=0.05; permutations=99; directions=16
+first_8008,1,8008,linear,log,8008,20260832,15784,0.5073492143943233,marginal_ks,Ms,two_sample_KS,0.51998001998002,0.0,0.0,1,alpha=0.05; Holm correction across five tests
+first_8008,1,8008,linear,log,8008,20260832,15784,0.5073492143943233,marginal_ks,A,two_sample_KS,0.5623126873126874,0.0,0.0,1,alpha=0.05; Holm correction across five tests
+first_8008,1,8008,linear,log,8008,20260832,15784,0.5073492143943233,marginal_ks,K1,two_sample_KS,0.6893106893106893,0.0,0.0,1,alpha=0.05; Holm correction across five tests
+first_8008,1,8008,linear,log,8008,20260832,15784,0.5073492143943233,marginal_ks,l_A,two_sample_KS,0.3108141858141858,1e-323,1e-323,1,alpha=0.05; Holm correction across five tests
+first_8008,1,8008,linear,log,8008,20260832,15784,0.5073492143943233,marginal_ks,l_K,two_sample_KS,0.479020979020979,0.0,0.0,1,alpha=0.05; Holm correction across five tests
+first_8008,1,8008,linear,log,8008,20260832,15784,0.5073492143943233,joint_distribution,Js:A:K1,sliced_wasserstein_permutation,0.3396665469482889,0.01,,1,alpha=0.05; permutations=99; directions=16
+last_4004,8009,12012,log,linear,4004,20260833,9990,0.4008008008008008,marginal_ks,Ms,two_sample_KS,0.5324675324675324,0.0,0.0,1,alpha=0.05; Holm correction across five tests
+last_4004,8009,12012,log,linear,4004,20260833,9990,0.4008008008008008,marginal_ks,A,two_sample_KS,0.561938061938062,0.0,0.0,1,alpha=0.05; Holm correction across five tests
+last_4004,8009,12012,log,linear,4004,20260833,9990,0.4008008008008008,marginal_ks,K1,two_sample_KS,0.6885614385614386,0.0,0.0,1,alpha=0.05; Holm correction across five tests
+last_4004,8009,12012,log,linear,4004,20260833,9990,0.4008008008008008,marginal_ks,l_A,two_sample_KS,0.32017982017982016,7.610110688248165e-182,7.610110688248165e-182,1,alpha=0.05; Holm correction across five tests
+last_4004,8009,12012,log,linear,4004,20260833,9990,0.4008008008008008,marginal_ks,l_K,two_sample_KS,0.4822677322677323,0.0,0.0,1,alpha=0.05; Holm correction across five tests
+last_4004,8009,12012,log,linear,4004,20260833,9990,0.4008008008008008,joint_distribution,Js:A:K1,sliced_wasserstein_permutation,0.3309595109146324,0.01,,1,alpha=0.05; permutations=99; directions=16
+last_4004,8009,12012,log,log,4004,20260834,8001,0.5004374453193351,marginal_ks,Ms,two_sample_KS,0.022477522477522476,0.2639330971257106,1.0,0,alpha=0.05; Holm correction across five tests
+last_4004,8009,12012,log,log,4004,20260834,8001,0.5004374453193351,marginal_ks,A,two_sample_KS,0.016983016983016984,0.6106179347843548,1.0,0,alpha=0.05; Holm correction across five tests
+last_4004,8009,12012,log,log,4004,20260834,8001,0.5004374453193351,marginal_ks,K1,two_sample_KS,0.018231768231768232,0.5187853874826798,1.0,0,alpha=0.05; Holm correction across five tests
+last_4004,8009,12012,log,log,4004,20260834,8001,0.5004374453193351,marginal_ks,l_A,two_sample_KS,0.017732267732267732,0.5549621537165519,1.0,0,alpha=0.05; Holm correction across five tests
+last_4004,8009,12012,log,log,4004,20260834,8001,0.5004374453193351,marginal_ks,l_K,two_sample_KS,0.01948051948051948,0.4331120383297973,1.0,0,alpha=0.05; Holm correction across five tests
+last_4004,8009,12012,log,log,4004,20260834,8001,0.5004374453193351,joint_distribution,Js:A:K1,sliced_wasserstein_permutation,0.004547125516128265,0.65,,0,alpha=0.05; permutations=99; directions=16

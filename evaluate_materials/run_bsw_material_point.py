@@ -304,7 +304,7 @@ my = 0.0
 mz = 1.0
 
 [field]
-direction = [0, 0, 1]
+direction = [0, 0.01745, 0.99984]
 hstart = {field_sweep.hstart_T:.17g}
 hfinal = {field_sweep.hfinal_T:.17g}
 hstep = {field_sweep.hstep_T:.17g}
