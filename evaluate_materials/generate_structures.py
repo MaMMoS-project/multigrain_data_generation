@@ -16,7 +16,7 @@ def main():
     args = parser.parse_args()
 
     run_dir = Path(__file__).resolve().parent
-    base_structures_dir = run_dir / "base_structures"
+    base_structures_dir = run_dir / "base_structures_h2"
     base_structures_dir.mkdir(parents=True, exist_ok=True)
 
     # Save metadata so evaluate_properties.py can record it in CSVs

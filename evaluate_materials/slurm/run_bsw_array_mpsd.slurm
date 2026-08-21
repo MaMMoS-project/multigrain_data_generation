@@ -83,7 +83,7 @@ trap cleanup_gpu_monitor EXIT
     pixi run -e cuda python "${WORKFLOW_REPO}/evaluate_materials/run_bsw_material_point.py" \
     --sample-id "${SAMPLE_ID}" \
     --manifest "${WORKFLOW_REPO}/intrinsic_parmater_samples/bsw_intrinsic_manifest.csv" \
-    --structures-dir "${WORKFLOW_REPO}/evaluate_materials/base_structures" \
+    --structures-dir "${WORKFLOW_REPO}/evaluate_materials/base_structures_h2" \
     --output-root "${RUNS_ROOT}" \
     --solver-repo "${SOLVER_REPO}" \
     --resume

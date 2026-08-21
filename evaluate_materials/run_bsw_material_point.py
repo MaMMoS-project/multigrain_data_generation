@@ -23,7 +23,7 @@ REPOSITORY_ROOT = SCRIPT_DIR.parent
 DEFAULT_MANIFEST = (
     REPOSITORY_ROOT / "intrinsic_parmater_samples" / "bsw_intrinsic_manifest.csv"
 )
-DEFAULT_STRUCTURES = SCRIPT_DIR / "base_structures"
+DEFAULT_STRUCTURES = SCRIPT_DIR / "base_structures_h2"
 DEFAULT_OUTPUT_ROOT = REPOSITORY_ROOT / "runs"
 
 

@@ -50,7 +50,7 @@ def main():
     args = parser.parse_args()
 
     run_dir = Path(__file__).resolve().parent
-    base_structures_dir = run_dir / "base_structures"
+    base_structures_dir = run_dir / "base_structures_h2"
     evaluations_dir = run_dir / "evaluations"
     evaluations_dir.mkdir(parents=True, exist_ok=True)
 
