@@ -1,0 +1,10 @@
+multigrain_protocol.pdf
+*.aux
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.out
+*.synctex.gz
+*.toc
+_minted-*/

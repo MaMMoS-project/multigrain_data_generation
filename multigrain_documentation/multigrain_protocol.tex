@@ -1,0 +1,997 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=24mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{bookmark}
+
+\definecolor{ProjectBlue}{RGB}{31,91,148}
+\definecolor{ProjectRed}{RGB}{136,37,80}
+\definecolor{ProjectGreen}{RGB}{28,116,48}
+\definecolor{ProjectGray}{RGB}{92,99,112}
+\definecolor{LightBlue}{RGB}{235,243,250}
+\definecolor{LightRed}{RGB}{250,238,242}
+\definecolor{LightGreen}{RGB}{236,247,239}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=ProjectBlue,
+  citecolor=ProjectGreen,
+  urlcolor=ProjectBlue,
+  linktoc=all,
+  pdftitle={Multigrain Micromagnetic Data Generation: Execution Protocol and Decision Record},
+  pdfauthor={MaMMoS project working documentation}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Multigrain micromagnetic data generation}
+\fancyhead[R]{\small Execution protocol}
+\fancyfoot[C]{\thepage}
+\setlength{\headheight}{14pt}
+
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{3}
+\renewcommand{\arraystretch}{1.15}
+\captionsetup{font=small,labelfont=bf}
+\setlist[itemize]{topsep=3pt,itemsep=2pt,parsep=0pt}
+\setlist[enumerate]{topsep=3pt,itemsep=2pt,parsep=0pt}
+
+\newcommand{\verified}{\textcolor{ProjectGreen}{\textbf{verified}}}
+\newcommand{\inferred}{\textcolor{ProjectBlue}{\textbf{inferred}}}
+\newcommand{\reported}{\textcolor{ProjectRed}{\textbf{user-reported}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\sourcefile}[1]{\par\noindent{\footnotesize\textcolor{ProjectGray}{Source: \path{#1}}}\par}
+\newcommand{\decisionbox}[1]{%
+  \begin{center}
+  \fcolorbox{ProjectGreen}{LightGreen}{\parbox{0.91\linewidth}{#1}}
+  \end{center}}
+\newcommand{\warningbox}[1]{%
+  \begin{center}
+  \fcolorbox{ProjectRed}{LightRed}{\parbox{0.91\linewidth}{#1}}
+  \end{center}}
+\newcommand{\scopebox}[1]{%
+  \begin{center}
+  \fcolorbox{ProjectBlue}{LightBlue}{\parbox{0.91\linewidth}{#1}}
+  \end{center}}
+
+\title{\textbf{Multigrain Micromagnetic Data Generation}\\[0.4em]
+\large Execution Protocol, Evidence Record, and Assumption Register}
+\author{MaMMoS project working documentation}
+\date{Revision 0.3 -- 26 August 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This document records the setup, provenance, pilot studies, decisions, and unresolved assumptions of the multigrain micromagnetic data-generation workflow. The immediate modelling objective is to learn a surrogate mapping from intrinsic material parameters $(A,K_1,M_s)$ to solver-derived extrinsic quantities $(H_c,M_r,BH_{\max})$. The document deliberately distinguishes verified repository evidence, statistical inference, and user-reported HPC state. It is a living execution protocol rather than a claim that the generated data directly represent experimental hard-magnet behaviour.
+\end{abstract}
+
+\scopebox{\textbf{Interpretive boundary.} The planned machine-learning model is initially a surrogate of a precisely specified numerical workflow: ten fixed eight-grain structures, a target core-mesh edge length of $2\,\mathrm{nm}$, a fixed descending field protocol, and a defined post-processing procedure. Generalisation to real materials is a separate validation question.}
+
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+
+\section{Purpose and scope}
+\label{sec:purpose}
+
+The project investigates whether a micromagnetic solver can generate a sufficiently coherent dataset for training a regression model of the form
+\begin{equation}
+  (A,K_1,M_s) \longmapsto (H_c,M_r,BH_{\max}).
+  \label{eq:surrogate-map}
+\end{equation}
+The practical motivation is to replace repeated expensive simulations with a fast surrogate after the numerical mapping has been characterised. This goal is narrower than predicting experimental properties of arbitrary hard magnets. The generated labels include the assumptions and biases of the geometry, discretisation, field protocol, ensemble size, solver, and post-processing.
+
+The current programme is therefore treated as an exploratory computational experiment with explicit validation gates. The first 50 material points established a technical and runtime baseline. The first ordered block of 1,000 points is intended to expose numerical failures, runtime tails, post-processing pathologies, and poorly conditioned regions before a possible extension to all 12,012 BSW-derived intrinsic samples.
+
+\subsection{Evidence classes}
+
+Three evidence labels are used throughout:
+\begin{description}[style=nextline,leftmargin=25mm]
+  \item[\verified] Directly supported by a committed file, Git object, transferred run metadata, or generated analysis table.
+  \item[\inferred] Reconstructed from multiple independent fingerprints or from deterministic relationships, with the inference stated explicitly.
+  \item[\reported] Recorded from interactive HPC terminal output that is not yet preserved as a repository artifact.
+\end{description}
+
+\section{Chronological project record}
+\label{sec:history}
+
+All explicit clock times in this record are reported in UTC. Git commit times originally recorded with a numerical offset or a local-zone label were converted to UTC using that recorded offset. Entries without a clock time denote a UTC calendar date only.
+
+\begin{longtable}{@{}p{25mm}p{27mm}p{82mm}@{}}
+\toprule
+Date & Evidence & Event \\
+\midrule
+\endfirsthead
+\toprule
+Date & Evidence & Event \\
+\midrule
+\endhead
+9 Feb 2026 & \verified & BSW commit \code{43aead5} added \code{generate\_data\_2.py}, which independently sampled $J_s$, $A$, and $K_1$ log-uniformly within the existing bounds, and added a dedicated Slurm submission script. \\
+23 Feb 2026 & \verified & BSW commits \code{8597bc0}, \code{42fc960}, \code{b4de799}, and \code{e2cce63} committed, cleaned, renamed, and relabelled the 12,012-row dataset. The numerical row order was retained. \\
+20 Aug 2026 & \verified & Commits \code{c727d86} and \code{fcd29be} established the working presentation and imported the BSW intrinsic dataset plus its histogram analysis. \\
+20 Aug 2026 & \verified & Commit \code{c4b7924} copied the original \code{evaluate\_materials} workflow and ten base structures into the independent \code{multigrain\_data\_generation} repository. \\
+20 Aug 2026 & \verified & Commit \code{5082c04} introduced the isolated BSW manifest, one-material-point runner, ensemble analyser, Slurm array script, aggregation support, and workflow tests. \\
+21 Aug 2026, 00:21--12:33 UTC & \verified & The 50-material-point pilot completed. Its 50 metadata files record 500 structure sweeps, workflow commit \code{5082c04}, and solver commit \code{5476f5f}. \\
+21 Aug 2026, 13:54 UTC & \verified & Commit \code{f9b8734} fixed the production field direction to $[0,0.01745,0.99984]$ and committed the BSW provenance and runtime analyses. \\
+21 Aug 2026, 14:51 UTC & \verified & Commit \code{a43ddde} renamed the local structure directory to \code{base\_structures\_h2} and added an independent Pixi environment. This rename post-dates the production workflow commit; the physical mesh files are unchanged. \\
+21 Aug 2026, 15:35 UTC onward & \verified & The transferred production metadata show the beginning of the ordered 1,000-point H2 run using workflow commit \code{f9b8734} and solver commit \code{5476f5f}. \\
+22 Aug 2026 & \reported & Slurm snapshot for array job \code{400667}: 602 completed, 104 timed out, 6 failed, and 56 running tasks. This is a transient status, not a final result. \\
+23 Aug 2026 & \reported & Resume array job \code{402045} processed 184 selected tasks with a two-hour walltime: 105 completed, 72 timed out, and 7 failed. The failures comprised transient execution errors and four post-processing exceptions. \\
+23--24 Aug 2026 & \reported & Resume array job \code{402576} processed 75 selected tasks with a four-hour walltime: 72 completed and 3 timed out. Completed structure histories were retained rather than recalculated. \\
+24 Aug 2026 & \reported & Final resume array job \code{402833} completed the three remaining solver tasks with a twelve-hour walltime; no task failed or timed out. \\
+24 Aug 2026 & \verified & The final local synchronisation established ten solver histories for all 1,000 material points. Scalar summaries, ensemble curves, and analysis metadata are available for 996 points; four points remain explicit field-protocol exceptions. \\
+\bottomrule
+\end{longtable}
+
+\sourcefile{multigrain_data_generation/.git; BSW_data_generation/.git}
+\sourcefile{outputs/bsw_tom50/*/run_metadata.json}
+\sourcefile{outputs/bsw_full12012_h2_tom/*/run_metadata.json}
+\sourcefile{outputs/bsw_full12012_h2_tom/*/summary.csv; outputs/bsw_full12012_h2_tom/*/runner_time.txt}
+
+\section{Micromagnetic model}
+\label{sec:model}
+
+\subsection{Energy contributions}
+
+At every field point, the magnetisation is relaxed under four active contributions,
+\begin{equation}
+  E = E_{\mathrm{ex}} + E_{\mathrm{an}} + E_{\mathrm Z} + E_{\mathrm{demag}}.
+  \label{eq:energy-sum}
+\end{equation}
+In the solver normalisation, the corresponding continuum terms are represented by
+\begin{align}
+  E_{\mathrm{ex}} &\propto \int A\lvert\nabla\mathbf m\rvert^2\,\mathrm dV, \\
+  E_{\mathrm{an}} &\propto \int K_1\left[1-(\mathbf m\cdot\mathbf k_g)^2\right] \,\mathrm dV, \\
+  E_{\mathrm Z} &\propto -\int J_s\,\mathbf m\cdot\mathbf B_{\mathrm{ext}}\,\mathrm dV, \\
+  E_{\mathrm{demag}} &\propto \int J_s\,\mathbf m\cdot\nabla u\,\mathrm dV.
+  \label{eq:energy-terms}
+\end{align}
+Here $\mathbf m$ is the unit magnetisation, $\mathbf k_g$ is the easy axis assigned to grain $g$, and $u$ is the scalar magnetostatic potential. Thermal activation, Dzyaloshinskii--Moriya interaction, magnetoelastic coupling, and dynamic observables are not part of the current production protocol.
+
+\sourcefile{mumag_matrixfree2/src/tommos/energy_kernels.py}
+
+\subsection{Intrinsic parameters and length scales}
+
+The BSW source uses $M_s$ in amperes per metre, whereas the solver material file uses the saturation polarisation
+\begin{equation}
+  J_s=\mu_0M_s.
+  \label{eq:js-ms}
+\end{equation}
+Two intrinsic length scales are retained in the manifest:
+\begin{equation}
+  l_A=\sqrt{\frac{2A}{\mu_0M_s^2}},
+  \qquad
+  l_K=\sqrt{\frac{A}{K_1}}.
+  \label{eq:length-scales}
+\end{equation}
+The original BSW generation accepted only candidates satisfying $l_A,l_K\geq1\,\mathrm{nm}$. The multigrain production currently uses target-$h=2\,\mathrm{nm}$ meshes without rejecting every candidate for which either length lies below $2\,\mathrm{nm}$. This is a documented modelling decision, not a demonstrated mesh-convergence result.
+
+\subsection{Extrinsic quantities}
+
+The workflow distinguishes magnetic polarisation from magnetisation according to
+\begin{equation}
+  J_{\parallel}=\mu_0M_{\parallel}.
+  \label{eq:polarisation-magnetisation}
+\end{equation}
+Accordingly, polarisation quantities are reported in tesla and magnetisation or field quantities in amperes per metre. The qualifier \emph{external} denotes a quantity read relative to the applied-field axis $H_{\mathrm{ext}}$, whereas \emph{internal} denotes a quantity read after the scalar demagnetisation correction. These definitions must not be conflated: in particular, the directly sampled remanence is $J_{r,\mathrm{ext}}$, not $M_{r,\mathrm{int}}$.
+
+\subsection{Hysteresis-curve analysis}
+\label{sec:hysteresis-analysis}
+
+\paragraph{Ensemble averaging and interpolation.}
+For each material point, the ten descending structure curves are interpolated onto the unique overlapping external-field grid of the first structure and averaged pointwise:
+\begin{equation}
+  \overline{J}_{\parallel}(H_{\mathrm{ext}})
+  =\frac{1}{N_s}\sum_{s=1}^{N_s}J_{\parallel}^{(s)}(H_{\mathrm{ext}}),
+  \qquad N_s=10.
+  \label{eq:ensemble-polarisation}
+\end{equation}
+Every scalar crossing below is evaluated on this ensemble-mean descending branch. An exact sampled target is retained; otherwise, the first adjacent sign-changing pair in curve order is interpolated linearly.
+
+\paragraph{External-field quantities.}
+The externally referenced coercive field and remanent polarisation are
+\begin{align}
+  \mu_0H_{c,\mathrm{ext}}
+    &=\left\lvert\left.\mu_0H_{\mathrm{ext}}\right|_{\overline{J}_{\parallel}=0}\right\rvert,
+    \label{eq:external-coercivity}\\
+  J_{r,\mathrm{ext}}
+    &=\left.\overline{J}_{\parallel}\right|_{H_{\mathrm{ext}}=0}.
+    \label{eq:external-remanence}
+\end{align}
+Thus $J_{r,\mathrm{ext}}$ is the direct zero-applied-field value of the averaged polarisation curve. It is stored in tesla.
+
+\paragraph{Internal-field quantities.}
+The production analysis uses the scalar correction
+\begin{equation}
+  \mu_0H_{\mathrm{int}}
+  =\mu_0H_{\mathrm{ext}}-N_{\mathrm{eff}}\overline{J}_{\parallel},
+  \qquad N_{\mathrm{eff}}=\frac{1}{3},
+  \label{eq:internal-field}
+\end{equation}
+and constructs
+\begin{equation}
+  M_{\parallel}=\frac{\overline{J}_{\parallel}}{\mu_0},
+  \qquad
+  B=\mu_0H_{\mathrm{int}}+\overline{J}_{\parallel}.
+  \label{eq:internal-m-and-b}
+\end{equation}
+The internally referenced scalar labels are then
+\begin{align}
+  H_{c,\mathrm{int}}
+    &=\left\lvert\left.H_{\mathrm{int}}\right|_{M_{\parallel}=0}\right\rvert,
+    \label{eq:internal-coercivity}\\
+  M_{r,\mathrm{int}}
+    &=\left.M_{\parallel}\right|_{H_{\mathrm{int}}=0}.
+    \label{eq:internal-remanence}
+\end{align}
+Because the correction term in Equation~\eqref{eq:internal-field} vanishes when $M_{\parallel}=0$, the two coercivity labels describe the same zero-polarisation crossing in different units: $\mu_0H_{c,\mathrm{int}}=\mu_0H_{c,\mathrm{ext}}$ under the present interpolation convention. In contrast, $J_{r,\mathrm{ext}}$ and $M_{r,\mathrm{int}}$ generally refer to different points of the mean curve because $H_{\mathrm{ext}}=0$ and $H_{\mathrm{int}}=0$ need not coincide.
+
+\paragraph{Maximum energy product and validity conditions.}
+The maximum energy product is evaluated on the internal second-quadrant curve as
+\begin{equation}
+  (BH)_{\max}
+  =\max_{\substack{H_{\mathrm{int}}\leq0\\B\geq0}}
+  \left[-H_{\mathrm{int}}B(H_{\mathrm{int}})\right].
+  \label{eq:bhmax}
+\end{equation}
+Within every sampled segment, $H_{\mathrm{int}}$ and $B$ are treated as piecewise linear, and the segment endpoints, zero crossings, and stationary point of $-H_{\mathrm{int}}B$ are considered. A scalar label is valid only if the recorded descending field window brackets its required target: $\overline{J}_{\parallel}=0$ for coercivity, $H_{\mathrm{ext}}=0$ for external remanence, $H_{\mathrm{int}}=0$ for internal remanence, and at least one segment with $H_{\mathrm{int}}\leq0$ and $B\geq0$ for $(BH)_{\max}$. These are descending-branch labels for the prescribed protocol, not quantities extracted from a closed major loop.
+
+\sourcefile{evaluate_materials/analyze_bsw_material_point.py}
+
+\section{Multigrain setup}
+\label{sec:setup}
+
+\subsection{Fixed structure ensemble}
+
+Each material point is evaluated on $N_s=10$ reproducible cubic microstructures. Each cube has extent $80\times80\times80\,\mathrm{nm^3}$ and contains $N_g=8$ polyhedral Neper grains. Geometry seeds 124--133 produce the ten tessellations; easy-axis seeds 1001--1010 produce a distinct accepted texture for each structure.
+
+The same ten meshes and easy-axis assignments are reused for every intrinsic material point. Within a material point, $A$, $K_1$, and $J_s$ are global: they do not vary from grain to grain. Only the grain geometry and easy-axis direction vary. No explicit grain-boundary material phase is active in the core geometry.
+
+The easy-axis generator begins with independent sphere-uniform directions. It applies sign adjustments and accepts a set only when the three volume-weighted Cartesian components lie within 0.05 of the target value 0.5. Consequently, the resulting texture is reproducible and constrained; it is not an unconstrained finite sample from an isotropic orientation distribution.
+
+\sourcefile{evaluate_materials/generate_structures.py; mumag_matrixfree2/src/tommos/make_krn.py}
+
+\begin{table}[H]
+\centering
+\caption{Quantities varied at the three levels of the workflow.}
+\label{tab:variation}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Quantity & Across grains & Across structures & Across material points \\
+\midrule
+Grain geometry & varies & varies & fixed \\
+Easy axis $\mathbf k_g$ & varies & varies & fixed \\
+$A$, $K_1$, $J_s$ & global & global & varied \\
+Mesh target $h$ & fixed & fixed & fixed \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Intrinsic parameter domain: Tom's parameter corridor versus BSW production set}
+
+The original \code{evaluate\_materials} workflow defines a 60-point corridor on a regular grid in $(K_1,J_s)$. Its exchange stiffness is not sampled independently but is calculated from the Nd$_2$Fe$_{14}$B reference values
+\begin{equation}
+  A(J_s)=A_0\left(\frac{J_s}{J_{s,0}}\right)^2,
+  \qquad
+  A_0=8\times10^{-12}\,\mathrm{J/m},
+  \qquad
+  J_{s,0}=1.61\,\mathrm T.
+  \label{eq:tom-exchange-scaling}
+\end{equation}
+Together with $J_s=\mu_0M_s$, this scaling makes $l_A=2.785\,\mathrm{nm}$ for every corridor point. The anisotropy length is not fixed and spans $l_K=0.896$--$2.426\,\mathrm{nm}$.
+
+The current production does not use these 60 corridor points. It reads the 12,012 accepted BSW triples from \code{bsw\_intrinsic\_manifest.csv} in their stored order. Table~\ref{tab:parameter-domain-comparison} separates the historical corridor used by the point-32 pilot from the BSW-derived production domain.
+
+\begin{table}[H]
+\centering
+\caption{Comparison of the historical Tom corridor and the intrinsic parameter set used for multigrain production. Counts below $2\,\mathrm{nm}$ are evaluated against the H2 target spacing $h=2\,\mathrm{nm}$.}
+\label{tab:parameter-domain-comparison}
+\small
+\begin{tabularx}{\linewidth}{@{}p{34mm}XX@{}}
+\toprule
+Quantity & Tom's parameter corridor & BSW production set \\
+\midrule
+Role & Historical \code{evaluate\_materials} domain, including the point-32 pilot; not used by current production & Active ordered production manifest \\
+Number of points & 60 & 12,012 \\
+Construction & Regular $(K_1,J_s)$ grid with $A$ determined by Eq.~\eqref{eq:tom-exchange-scaling} & Accepted $(M_s,A,K_1)$ proposals from the reconstructed 2:1 linear-/log-uniform mixture \\
+$l_A$ range & Constant $2.785\,\mathrm{nm}$ & $1.000$--$48.824\,\mathrm{nm}$ \\
+$l_K$ range & $0.896$--$2.426\,\mathrm{nm}$ & $1.000$--$30.319\,\mathrm{nm}$ \\
+$l_A<2\,\mathrm{nm}$ & 0 of 60 & 5,016 of 12,012 \\
+$l_K<2\,\mathrm{nm}$ & 58 of 60 & 7,131 of 12,012 \\
+Either length $<2\,\mathrm{nm}$ & 58 of 60 & 8,818 of 12,012 \\
+Both lengths $\geq2\,\mathrm{nm}$ & 2 of 60 & 3,194 of 12,012 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Thus the H2 target is coarser than at least one retained intrinsic length scale for most points in both domains. In the Tom corridor this concerns $l_K$, not $l_A$; in the BSW set either scale may fall below $2\,\mathrm{nm}$. This comparison records a discretisation-validation requirement and does not by itself demonstrate that the resulting observables are inaccurate. Targeted H1/H2 comparisons remain necessary to quantify sensitivity.
+
+\sourcefile{evaluate_materials/K1MsAx_space/corridor_samples.csv}
+\sourcefile{evaluate_materials/run_evaluate_properties.slurm}
+\sourcefile{intrinsic_parmater_samples/bsw_intrinsic_manifest.csv}
+\sourcefile{evaluate_materials/run_bsw_material_point.py}
+
+\subsection{Field protocol}
+
+For a material point, the anisotropy-field scale used by the current workflow is
+\begin{equation}
+  \mu_0H_K=\frac{2\mu_0K_1}{J_s}.
+  \label{eq:hk}
+\end{equation}
+Unless explicit bounds are supplied, the production runner uses
+\begin{equation}
+  \mu_0H_{\mathrm{start}}=+1.5\mu_0H_K,
+  \quad
+  \mu_0H_{\mathrm{final}}=-1.5\mu_0H_K,
+  \quad
+  \Delta(\mu_0H)=-\frac{3\mu_0H_K}{400},
+  \label{eq:field-grid}
+\end{equation}
+which produces 401 field points on one descending branch. The direction is fixed to
+\begin{equation}
+  \mathbf h=[0,\,0.01745,\,0.99984].
+  \label{eq:field-direction}
+\end{equation}
+The initial magnetisation is $[0,0,1]$. The production configuration retains \code{tol\_fun=1e-8} and does not apply the BSW early-stopping condition.
+
+\sourcefile{evaluate_materials/run_bsw_material_point.py}
+
+\subsection{Repository and execution separation}
+
+The workflow repository and solver repository are intentionally separate. On the MPSD HPC system they are checked out as siblings. The Slurm script runs the solver environment from \code{mumag\_matrixfree2} while loading manifests, fixed structures, orchestration code, and analysis code from \code{multigrain\_data\_generation}. One array task represents one material point and runs the ten structures sequentially on one V100 GPU.
+
+The runner writes metadata atomically and supports \code{--resume}. A structure is skipped when its expected \code{hyst\_isotrop/isotrop.mh} result already exists. Thus a walltime timeout can preserve completed structure sweeps and a later submission can continue the same material point.
+
+\sourcefile{evaluate_materials/slurm/run_bsw_array_mpsd.slurm}
+\sourcefile{evaluate_materials/run_bsw_material_point.py}
+
+\subsection{Output contract}
+
+The production runner uses \code{--snapshot-every 0}. Routine VTU magnetisation fields and potentials are therefore not retained. The persistent outputs are:
+\begin{itemize}
+  \item one \code{isotrop.mh} demagnetisation history per completed structure;
+  \item \code{ensemble\_curve.csv} with external field, ensemble mean polarisation, and population standard deviation;
+  \item \code{summary.csv} with intrinsic inputs, extrinsic outputs, commits, and Slurm identifiers;
+  \item \code{run\_metadata.json} and \code{analysis\_metadata.json} for provenance;
+  \item runtime and GPU-monitoring diagnostics.
+\end{itemize}
+
+\section{BSW and Stoner--Wohlfarth data inspection}
+\label{sec:bsw}
+
+\subsection{Original BSW context}
+
+The imported dataset originated from micromagnetic simulations of an aligned 50-nm single-grain cube with a 1-nm mesh. Independent intrinsic proposals were accepted only when both length scales in Eq.~\eqref{eq:length-scales} were at least 1 nm. The source parameter bounds were
+\begin{equation}
+  J_s\in[0.1,5]\,\mathrm T,
+  \quad A\in[10^{-13},10^{-11}]\,\mathrm{J/m},
+  \quad K_1\in[10^4,10^7],\mathrm{J/m^3}.
+  \label{eq:bsw-bounds}
+\end{equation}
+The BSW geometry and field protocol are not copied wholesale into the multigrain workflow. The retained elements are the intrinsic samples, their source identifiers, the $J_s=\mu_0M_s$ conversion, and the BSW field direction.
+
+\sourcefile{BSW_data_generation/generate_data.py; BSW_data_generation/README.md}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\linewidth]{../intrinsic_parmater_samples/intrinsic_parameter_histograms.png}
+  \caption{Marginal distributions of the 12,012 imported BSW intrinsic samples. The acceptance rule in Eq.~\eqref{eq:length-scales} couples otherwise independent proposals and produces visibly skewed retained marginals.}
+  \label{fig:intrinsic-histograms}
+\end{figure}
+
+\subsection{Reconstructed proposal mixture}
+
+The original linear generator samples each intrinsic quantity uniformly in its linear coordinate. Commit \code{43aead5} added a second generator using independent log-uniform proposals over the same bounds. The later committed CSV contains three contiguous 4,004-row Slurm job groups. Distribution fingerprints and ordered-subset tests establish the following reconstruction:
+\begin{equation}
+  \mathcal D_{\mathrm{BSW}}
+  =\frac{2}{3}\mathcal D_{\mathrm{linear,accepted}}
+  +\frac{1}{3}\mathcal D_{\mathrm{log,accepted}}.
+  \label{eq:mixture}
+\end{equation}
+Rows 1--8,008 match an independently regenerated accepted linear-uniform reference, whereas rows 8,009--12,012 match an accepted log-uniform reference. The proposal-law assignment is an inference from code history, contiguous job identifiers, and statistical fingerprints; the original Slurm submission record is not committed.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\linewidth]{../analyse/sampling_test/bsw_linear_vs_log_uniform_comparison.png}
+  \caption{Comparison of the full committed BSW sample with independently generated accepted linear- and log-uniform references. Holm-corrected marginal two-sample tests reject both pure proposal laws for the pooled sample.}
+  \label{fig:bsw-pure-laws}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\linewidth]{../analyse/sampling_test/bsw_ordered_batch_ecdf_comparison.png}
+  \caption{Ordered-batch empirical cumulative distribution functions. The first 8,008 rows follow the accepted linear reference, the final 4,004 rows follow the accepted log reference, and the full red curve is their 2:1 mixture.}
+  \label{fig:bsw-ordered-batches}
+\end{figure}
+
+\decisionbox{\textbf{Decision retained.} The mixed BSW sample is used despite the reconstructed change in proposal law. The mixture is treated as a computational sampling distribution, not as a physical material prior. Dataset splits and interpretation of future ML errors must preserve this provenance.}
+
+\subsection{Field-protocol comparison}
+
+\begin{table}[H]
+\centering
+\caption{Difference between the original BSW single-grain protocol and current multigrain production.}
+\label{tab:field-protocols}
+\begin{tabularx}{\linewidth}{@{}p{0.23\linewidth}XX@{}}
+\toprule
+Quantity & BSW single grain & Multigrain production \\
+\midrule
+Start field & $+1\,\mathrm T$ & $+1.5\mu_0H_K$ \\
+End-field limit & $-10\,\mathrm T$ & $-1.5\mu_0H_K$ \\
+Increment & $-5\,\mathrm{mT}$ & $-3\mu_0H_K/400$ \\
+Nominal field count & up to 2,201 & 401 \\
+Early stopping & $J_\parallel\leq-0.5J_s$ & none \\
+Direction & $[0,0.01745,0.99984]$ & $[0,0.01745,0.99984]$ \\
+Minimiser tolerance & $10^{-10}$ & $10^{-8}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Pilot studies}
+\label{sec:pilots}
+
+\subsection{Point-32 ensemble pilot}
+
+The point-32 pilot established that ten fixed multigrain structures could be run, averaged, and post-processed on an MPSD V100. It used the former corridor material point
+\begin{equation}
+  K_1=5.05\,\mathrm{MJ/m^3},\qquad
+  J_s=1.440\,\mathrm T,\qquad
+  A=6.40\,\mathrm{pJ/m}.
+\end{equation}
+The resulting $H_K$-scaled sweep contained 401 field points from $+13.213$ T to $-13.213$ T with an increment of approximately $-0.0661$ T. The ten loops required 22 min 35 s on one V100. This pilot validated the technical path but did not test BSW protocol equivalence, ensemble convergence, or H1/H2 mesh convergence.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\linewidth]{../multigrain_presentation/images/point32_ensemble_snapshot.pdf}
+  \caption{Ten structure-specific descending curves and their ensemble response for corridor material point 32. The spread illustrates the finite-ensemble microstructure dependence.}
+  \label{fig:point32}
+\end{figure}
+
+\sourcefile{multigrain_presentation/images/point32_ensemble_snapshot.pdf}
+\sourcefile{multigrain_presentation/slides.org}
+
+\subsection{Completed 50-material-point pilot: 21 August 2026}
+\label{sec:pilot50}
+
+The completed 50-point pilot ran from 00:21:18 to 12:33:32 UTC on 21 August 2026. All 50 material points and all 500 structure sweeps completed. The run used workflow commit \code{5082c047} and solver commit \code{5476f5fd}. The observed per-point walltime statistics were:
+
+\begin{table}[H]
+\centering
+\caption{Measured runtime baseline from the completed 50-point H2 pilot.}
+\label{tab:pilot-runtime}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Quantity & Observed value \\
+\midrule
+Completed material points & 50 \\
+Completed structure sweeps & 500 \\
+Mean runtime per point & 56.316 min \\
+Median runtime per point & 60.3 min \\
+Minimum--maximum & 21.031--105.801 min \\
+Accumulated compute & 46.9 V100 GPU-h \\
+Projected 10,000-point compute & approximately 9,386 V100 GPU-h \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The projection is linear and excludes queueing, failures, retries, and any distribution shift. The later ordered production block revealed a heavier runtime tail, so the 50-point projection must not be treated as a final production estimate.
+
+\subsection{Runtime descriptors}
+
+The pilot analysis compared runtime with $M_s$, $A$, $K_1$, $l_A$, $l_K$, $H_K$, and
+\begin{equation}
+  f=K_1-\frac{\mu_0M_s^2}{6}.
+  \label{eq:runtime-f}
+\end{equation}
+For descriptor $x_i$ and ten-structure runtime $t_i$, the plotted statistics use
+\begin{equation}
+  \rho_s=\operatorname{corr}\!\left(\operatorname{rank}(x_i),\operatorname{rank}(t_i)\right)
+  \label{eq:spearman}
+\end{equation}
+and an ordinary least-squares trend of the form
+\begin{equation}
+  t_i=\beta_0+\beta_1z_i+\varepsilon_i,
+  \label{eq:runtime-regression}
+\end{equation}
+where the plotted predictor is
+\begin{equation}
+  z_i=
+  \begin{cases}
+    \log_{10}(x_i), & x_i\in\{M_s,A,K_1,l_A,l_K,\mu_0H_K,|f|\},\\
+    x_i, & x_i=f.
+  \end{cases}
+  \label{eq:runtime-transform}
+\end{equation}
+Thus runtime remains on a linear scale in every panel. Panels (a)--(f) and (h) use a logarithmic x-axis and a log-linear trend; only the signed-$f$ panel (g) uses a linear x-axis and a linear trend. The coefficient of determination is
+\begin{equation}
+  R^2=1-\frac{\sum_i(t_i-\hat t_i)^2}{\sum_i(t_i-\bar t)^2}.
+  \label{eq:r2}
+\end{equation}
+The displayed $R^2_{\log}$ and $R^2_{\mathrm{lin}}$ values are in-sample statistics for the predetermined transforms in Eq.~\eqref{eq:runtime-transform}. No systematic model selection or out-of-sample comparison was performed. For the 50-point pilot, $|f|$ gave the largest absolute Spearman correlation, $\rho_s=-0.73$, and $R^2_{\log}=0.54$. This is descriptive evidence of a runtime association, not a causal conditioning proof.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.99\linewidth]{../analyse/runtime_parameter_scatter.png}
+  \caption{Runtime correlations for the completed 50-point H2 pilot using the predetermined linear and log-linear models in Eqs.~\eqref{eq:runtime-regression}--\eqref{eq:runtime-transform}. The highlighted panel is selected by largest absolute Spearman correlation, with in-sample $R^2$ as tie-breaker.}
+  \label{fig:runtime-correlations}
+\end{figure}
+
+\sourcefile{outputs/bsw_tom50/*/run_metadata.json; analyse/plot_runtime_correlations.py}
+
+\section{Mid-August 1,000-point production run}
+\label{sec:production}
+
+The first production block uses manifest tasks 1--1,000 in their stored order, one V100 per material point, and a concurrency ceiling of 56 tasks. Because the first 8,008 manifest rows belong to the accepted linear-uniform batch, this block samples only the linear component of the mixed 12,012-row dataset. It is therefore a numerical production pilot, not a representative 2:1 subsample of the full mixture.
+
+The run uses the same ten H2 structures and the production field decision in Eq.~\eqref{eq:field-direction}. The array was submitted with a four-hour task walltime. A material point may require more than four hours because its ten structure simulations are sequential. The resume mechanism preserves completed structures after a timeout.
+
+\begin{table}[H]
+\centering
+\caption{Transient Slurm status snapshot for array job 400667 on 22 August 2026.}
+\label{tab:production-snapshot}
+\begin{tabular}{@{}lr@{}}
+\toprule
+State & Array tasks \\
+\midrule
+Completed & 602 \\
+Timeout & 104 \\
+Failed & 6 \\
+Running & 56 \\
+Not yet represented in the snapshot & 232 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\warningbox{\textbf{Historical status.} Table~\ref{tab:production-snapshot} is a user-reported transient view captured while the first array was active. It is retained to document how the runtime tail emerged; it is not the terminal state of the 1,000-point pilot. The subsequent resume sequence and terminal solver state are documented below.}
+
+The final local synchronisation on 24 August 2026 contains run metadata and ten structure histories for all 1,000 material points. Of these, 996 have a complete summary, ensemble curve, and analysis-metadata set. Four points have all ten solver histories but no scalar summary because the prescribed descending field window does not reach the internal-field interpolation target used by the analyser. Every transferred complete ensemble curve has 401 strictly descending field points, finite values, non-negative standard deviations, and a structure count of ten. The numerical solver campaign is therefore complete for all 1,000 points, whereas scalar post-processing is complete for 996 points.
+
+\subsection{Execution provenance: 23 August 2026}
+\label{sec:production-provenance}
+
+The repository states used by the active production and resume workflow were recorded directly on the MPSD HPC system. Table~\ref{tab:production-provenance} distinguishes committed executable code from untracked operational files in the solver checkout.
+
+\begin{table}[H]
+\centering
+\caption{Repository branch and commit provenance for the production execution.}
+\label{tab:production-provenance}
+\begin{tabularx}{\linewidth}{@{}p{31mm}X@{}}
+\toprule
+Repository & Recorded execution state \\
+\midrule
+Solver repository & Checkout \code{mumag\_matrixfree2}; branch \code{main}; HEAD \path{5476f5fd630da4a69fe5116266b4711c1fd3d00e}; branch status \code{main...origin/main}. The checkout contains untracked Slurm logs and the separate H1 meshing experiment files, none of which changes the recorded solver commit. \\
+Workflow repository & Checkout \code{multigrain\_data\_generation}; branch \code{main}; HEAD \path{f9b873481d62e52a0d031749ca437ebd0d5b2748}; branch status \code{main...origin/main} with no reported working-tree entries. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The full commit hashes, rather than only abbreviated identifiers, are the execution baselines for reproducing the current H2 production results. The solver and workflow repositories are separate sibling checkouts; both states must therefore be retained with each final dataset release.
+
+\subsection{Interim production runtime correlations: 23 August 2026}
+\label{sec:production-runtime-interim}
+
+Figure~\ref{fig:production-runtime-correlations-interim} and Table~\ref{tab:production-runtime-interim} retain the frozen pre-resume runtime snapshot of 820 material points whose then-current metadata recorded ten completed structure sweeps with elapsed times. They are not regenerated from the post-resume compact synchronisation because the current resume metadata do not preserve cumulative per-structure elapsed times.
+
+Figure~\ref{fig:production-runtime-histogram-interim} instead provides a separate historical wall-clock proxy for all 1,000 submitted material points. Each point contributes the elapsed wall-clock value stored in its final \code{runner\_time.txt}. The final invocation is classified from the timestamp in \code{run\_metadata.json}. The proxy adds no prior time to an initial-run result, 240 minutes to a first-resume result, 360 minutes to a second-resume result, and 600 minutes to a third-resume result. These additions represent the full walltime limits of the preceding attempts: 240 minutes initially, 120 minutes in resume~1, and 240 minutes in resume~2.
+
+In the final synchronisation, 996 points have complete scalar output sets and all 1,000 points have complete solver histories. The reconstructed timing cohorts contain 816 points whose final invocation was the initial run, 109 from resume~1, 72 from resume~2, and three from resume~3. This classification makes the operational history visible, but it does not recover exact cumulative solver time because \code{runner\_time.txt} is overwritten on every invocation and retained structures are recorded as \code{skipped\_existing}.
+
+\begin{table}[H]
+\centering
+\caption{Frozen pre-resume ten-structure runtime statistics for 820 completed production material points.}
+\label{tab:production-runtime-interim}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Statistic & Runtime (min) \\
+\midrule
+Minimum & 20.408 \\
+First quartile & 21.761 \\
+Median & 31.849 \\
+Mean & 67.885 \\
+Third quartile & 97.391 \\
+Maximum & 239.319 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In this interim cohort, the exchange length $l_A$ has the largest absolute Spearman correlation with runtime, $\rho_s=-0.86$, with log-linear $R^2_{\log}=0.40$. Saturation magnetisation is the next strongest descriptor, with $\rho_s=+0.83$ and log-linear $R^2_{\log}=0.39$. This differs from the completed 50-point pilot, in which $|f|$ was highlighted. The difference demonstrates that the pilot result was not stable under the larger ordered production cohort.
+
+A post-hoc comparison of the two available predictor transforms for $l_A$ gives $R^2_{\mathrm{lin}}=0.021$ and $R^2_{\log}=0.034$ for the 50-point pilot, but $R^2_{\mathrm{lin}}=0.147$ and $R^2_{\log}=0.398$ for the interim production cohort. The logarithmic predictor therefore describes the current completed subset better than the untransformed predictor among these two in-sample models. This comparison was not used to select the model originally displayed in Figure~\ref{fig:runtime-correlations}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.99\linewidth]{../analyse/runtime_parameter_scatter_production_interim.png}
+  \caption{Frozen pre-resume runtime correlations for 820 completed material points in the ordered H2 production block using the same predetermined models as Figure~\ref{fig:runtime-correlations}. The highlighted panel is selected by largest absolute Spearman correlation, with in-sample $R^2$ as tie-breaker. The cohort is incomplete and runtime-selected.}
+  \label{fig:production-runtime-correlations-interim}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{../analyse/runtime_histogram_production_historical_proxy.png}
+  \caption{Historical wall-clock proxy for all 1,000 H2 production material points. The final \code{runner\_time.txt} value is augmented by the full walltime limits of all preceding attempts: 0 minutes for the initial-run cohort, 240 minutes for resume~1, 360 minutes for resume~2, and 600 minutes for resume~3. Colours and hatches identify the final invocation cohort; vertical lines mark the cumulative boundaries at 240, 360, and 600 minutes. The resulting median is 55.6 minutes, the mean is 124.0 minutes, and the maximum is 710.1 minutes. This is a conservative approximation of historically consumed task wall-clock time, not exact cumulative solver time or exact billed GPU time. It can overestimate points whose earlier attempt failed before its walltime limit, including transient environment failures and post-processing-only cases.}
+  \label{fig:production-runtime-histogram-interim}
+\end{figure}
+
+\warningbox{\textbf{Two distinct timing views.} Figure~\ref{fig:production-runtime-correlations-interim} and Table~\ref{tab:production-runtime-interim} remain the mechanically verified pre-resume cohort of 820 points and are used for descriptor correlations and the classwise projection below. Figure~\ref{fig:production-runtime-histogram-interim} covers all 1,000 submitted points but deliberately substitutes full preceding walltime limits where exact cumulative attempt times are unavailable. It represents campaign history conservatively and must not be used as an exact solver-runtime distribution.}
+
+\sourcefile{outputs/bsw_full12012_h2_tom/*/run_metadata.json}
+\sourcefile{analyse/plot_runtime_correlations.py}
+\sourcefile{analyse/runtime_parameter_scatter_production_interim.png}
+\sourcefile{analyse/plot_runtime_histogram.py}
+\sourcefile{analyse/runtime_histogram_production_historical_proxy.png}
+\sourcefile{outputs/bsw_full12012_h2_tom/*/runner_time.txt}
+
+\subsection{Resume execution and terminal solver state: 23--24 August 2026}
+\label{sec:production-resume-failures}
+
+The first resume submission used Slurm array job 402045 with 184 selected tasks, a concurrency ceiling of 56, and a two-hour task walltime. Its terminal \code{sacct} state contained 105 completed tasks, 72 timeouts, and seven failures.
+
+\begin{table}[H]
+\centering
+\caption{Terminal Slurm state for resume array job 402045.}
+\label{tab:resume-terminal-state}
+\begin{tabular}{@{}lr@{}}
+\toprule
+State & Array tasks \\
+\midrule
+Completed & 105 \\
+Timeout & 72 \\
+Failed & 7 \\
+\midrule
+Total & 184 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The seven failed task IDs were 93, 152, 182, 395, 626, 677, and 851. Subsequent inspection separated two mechanisms. Tasks 152, 182, and 626 were transient Pixi lockfile-reading failures and completed during later resume attempts. Tasks 93, 395, 677, and 851 already contained all ten solver histories; only scalar post-processing failed because the internal-field curve did not cross the interpolation target.
+
+\begin{table}[H]
+\centering
+\caption{Initial diagnosis of the first three failures in resume array job 402045.}
+\label{tab:resume-failures}
+\begin{tabularx}{\linewidth}{@{}p{14mm}p{30mm}X@{}}
+\toprule
+Task & Prior state & Resume observation and consequence \\
+\midrule
+93 & Ten structures complete; post-processing absent & All ten structure results were retained by \code{--resume}. Analysis then raised a \code{ValueError} because the internal-field curve did not cross the interpolation target $H_{\mathrm{int}}=0$. No solver rerun is required; the point requires a field-coverage flag and an explicit policy for unavailable internal remanence. \\
+152 & Partial structure ensemble & Execution stopped before the next structure run because Pixi reported a lockfile without a \code{version} field. Existing structure results remain available for a later retry. \\
+182 & Partial structure ensemble & The same Pixi lockfile-reading error occurred before the next structure run. Existing structure results remain available for a later retry. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+After the Pixi failures, \code{pixi.lock} was readable, had size 515,482 bytes, began with \code{version: 6}, and produced no path-specific Git status entry. Persistent lockfile corruption was therefore not established. The events are retained as transient execution failures, while their precise concurrency mechanism remains unverified. The four field-coverage cases represent a separate post-processing condition and are analysed in Section~\ref{sec:field-protocol-failures}.
+
+The material-point runner recreates the metadata structure map at every invocation. Existing results retained under \code{--resume} are written with status \code{skipped\_existing}, but their earlier \code{elapsed\_seconds} values are not copied into the new metadata. In addition, the Slurm wrapper invokes \code{/usr/bin/time} with an output option that overwrites \code{runner\_time.txt}; after a resume, this file records only the latest invocation rather than the cumulative first-pass and resume runtime. Synchronising these files is useful for last-attempt duration and peak-memory diagnostics, but it cannot recover complete material-point runtimes by itself. Complete runtime reconstruction requires combining the per-structure completion timings from first-pass and resume standard-output logs, or separately analysing the per-structure solver logs with their different solver-only timing definition.
+
+Table~\ref{tab:resume-sequence} records the full retry sequence. Resume 2 completed 72 of 75 selected points within four hours; the remaining three completed in Resume 3 with a twelve-hour limit. The longest of these final invocations required 1~h 50~min, because earlier completed structures were retained rather than recalculated.
+
+\begin{table}[H]
+\centering
+\caption{Resume sequence that completed the 1,000-point H2 solver pilot. Counts describe the terminal Slurm state of each submitted array, not unique material points across the complete campaign.}
+\label{tab:resume-sequence}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Array job & Selected & Walltime & Completed & Timeout & Failed \\
+\midrule
+402045 & 184 & 2 h & 105 & 72 & 7 \\
+402576 & 75 & 4 h & 72 & 3 & 0 \\
+402833 & 3 & 12 h & 3 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\warningbox{\textbf{Terminal solver state, conditional analysis state.} Ten hysteresis histories are present for every material point. Scalar analysis is available for 996 points. The four remaining points are not missing simulations: their field windows do not supply the internal zero-field and second-quadrant domains required by the present analyser. They must remain explicitly flagged rather than silently removed or assigned fabricated values.}
+
+\sourcefile{HPC: ~/wf5/multigrain_runs/logs/bsw_full12012_h2_tom_resume_20260823/bsw_402045_93.out}
+\sourcefile{HPC: ~/wf5/multigrain_runs/logs/bsw_full12012_h2_tom_resume_20260823/bsw_402045_93.err}
+\sourcefile{HPC: ~/wf5/multigrain_runs/logs/bsw_full12012_h2_tom_resume_20260823/bsw_402045_152.err}
+\sourcefile{HPC: ~/wf5/multigrain_runs/logs/bsw_full12012_h2_tom_resume_20260823/bsw_402045_182.err}
+\sourcefile{evaluate_materials/run_bsw_material_point.py}
+\sourcefile{evaluate_materials/slurm/run_bsw_array_mpsd.slurm}
+
+\subsection{Field-protocol failure cases: 24 August 2026}
+\label{sec:field-protocol-failures}
+
+The four scalar-analysis failures are \code{bsw\_000093}, \code{bsw\_000395}, \code{bsw\_000677}, and \code{bsw\_000851}. They occupy the high-$M_s$, low-$K_1$ edge of the sampled domain. All ten structure-specific descending histories exist for each point. The ensemble-mean external remanence is already negative at zero external field, and the demagnetisation-corrected internal field remains strictly positive over the recorded ensemble curve. Consequently, interpolation at zero internal field and extraction of a second-quadrant $BH_{\max}$ are undefined for the stored window.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Mechanically reconstructed field-coverage diagnostics for the four material points without scalar summaries. The internal-field interval is evaluated from the ten-structure ensemble mean using the production demagnetisation convention.}
+\label{tab:field-protocol-failures}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Sample & $M_s$ (MA/m) & $K_1$ (kJ/m$^3$) & $J_{r,\mathrm{ext}}$ (T) & $\min(\mu_0H_{\mathrm{int}})$ (mT) & $\max(\mu_0H_{\mathrm{int}})$ (mT) \\
+\midrule
+000093 & 2.794 & 33.58 & -0.0330 & 0.53 & 21.19 \\
+000395 & 2.943 & 29.52 & -0.0386 & 3.99 & 22.37 \\
+000677 & 2.655 & 38.63 & -0.0499 & 1.92 & 30.00 \\
+000851 & 2.815 & 42.72 & -0.0494 & 2.41 & 29.98 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:field-protocol-failure-hysteresis} shows the ten structure curves and their ensemble mean in the externally applied field. The curves themselves are finite and continuous apart from individual switching events. The missing summary is therefore a coverage and target-definition issue, not evidence that the solver failed to return a hysteresis history.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\linewidth]{../analyse/production_summary/field_protocol_failure_hysteresis.png}
+  \caption{Descending external-field histories for the four field-protocol exceptions. Thin coloured and patterned lines denote the ten fixed H2 structures, the black line is their ensemble mean, and the red square marks external remanence. Each mean is already negative at zero external field.}
+  \label{fig:field-protocol-failure-hysteresis}
+\end{figure}
+
+Figure~\ref{fig:field-protocol-failure-internal-bh} makes the post-processing boundary explicit. The complete recorded mean curve lies to the right of zero internal field, while the shaded region is the domain required for internal remanence and second-quadrant energy-product extraction. Extending the field window, changing the field-scale rule, or defining unavailable labels are distinct policy choices and should be discussed before the full campaign.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\linewidth]{../analyse/production_summary/field_protocol_failure_internal_bh.png}
+  \caption{Internal $B(H)$ coverage reconstructed from the same four ensembles. The red dashed line marks zero internal field and the shaded region marks the non-positive internal-field domain required by the current scalar analysis. None of the four ensemble means enters that domain.}
+  \label{fig:field-protocol-failure-internal-bh}
+\end{figure}
+
+\sourcefile{outputs/bsw_full12012_h2_tom/bsw_000093/structure_*/hyst_isotrop/isotrop.mh}
+\sourcefile{outputs/bsw_full12012_h2_tom/bsw_000395/structure_*/hyst_isotrop/isotrop.mh}
+\sourcefile{outputs/bsw_full12012_h2_tom/bsw_000677/structure_*/hyst_isotrop/isotrop.mh}
+\sourcefile{outputs/bsw_full12012_h2_tom/bsw_000851/structure_*/hyst_isotrop/isotrop.mh}
+\sourcefile{analyse/production_summary/plot_problem_hysteresis.py}
+
+\subsection{BSW-style intrinsic-to-extrinsic maps: 24 August 2026}
+\label{sec:production-property-maps}
+
+The original BSW inspection notebook presents pairwise intrinsic-parameter projections in the $(M_s,K_1)$, $(M_s,A)$, and $(K_1,A)$ planes and colours them by an extrinsic target. Figure~\ref{fig:production-property-maps} applies the same visual organisation to the 1,000-point multigrain pilot. Filled circles represent the 996 complete scalar summaries; red crosses represent the four field-protocol exceptions. Logarithmic colour normalisation is used for positive coercivity and energy product, while internal remanence uses a diverging scale centred at zero.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.99\linewidth]{../analyse/production_summary/bsw_style_intrinsic_extrinsic_maps.png}
+  \caption{BSW-style pairwise intrinsic-parameter maps for the first 1,000 ordered H2 multigrain points. Rows show internal coercivity $H_{c,\mathrm{int}}$, internal remanence $M_{r,\mathrm{int}}$, and maximum energy product $(BH)_{\max}$ as defined in Equations~\eqref{eq:internal-coercivity}, \eqref{eq:internal-remanence}, and~\eqref{eq:bhmax}; columns show the three pairwise projections of $M_s$, $K_1$, and $A$. Red crosses locate the four points for which the recorded field window does not permit internal scalar extraction.}
+  \label{fig:production-property-maps}
+\end{figure}
+
+The maps are descriptive quality-control views, not fitted response surfaces. The first 1,000 manifest rows belong to the accepted linear-uniform BSW batch and do not represent the later 4,004-point log-uniform component or a physical material prior. Apparent density and colour patterns must therefore be interpreted relative to that sampling design.
+
+\sourcefile{../BSW_data_generation/view_data.ipynb}
+\sourcefile{analyse/production_summary/plot_bsw_style_property_maps.py}
+\sourcefile{analyse/production_summary/bsw_style_intrinsic_extrinsic_maps.png}
+
+\subsection{Extrinsic-property distributions and quality-control flags: 24 August 2026}
+\label{sec:production-property-distributions}
+
+Figure~\ref{fig:production-property-distributions} summarises the 996 available scalar labels without conditioning on intrinsic parameters. Internal coercivity and $BH_{\max}$ span several orders of magnitude and are therefore displayed with logarithmic bins. Internal remanence is shown on a linear axis so that its sign is retained. The row-level audit contains 1,000 records: 996 complete scalar analyses and four explicit \code{field\_protocol\_invalid} records. Among the 996 complete summaries, three external-remanence values and 55 internal-remanence values are negative.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\linewidth]{../analyse/production_summary/production_property_distributions.png}
+  \caption{Parameter-independent distributions of internal coercivity, internal remanence, and maximum energy product for the 996 analysed H2 material points. Dashed lines denote medians; the dotted red line in the remanence panel denotes zero. The four field-protocol exceptions are excluded because these scalar targets are unavailable.}
+  \label{fig:production-property-distributions}
+\end{figure}
+
+Negative remanence is retained as a quality-control flag rather than removed. Its interpretation depends on the descending-only field protocol, the scalar internal-field correction, and the intended training target. Before ML training, the group should decide whether these values are valid labels for the defined workflow, indicators of insufficient field coverage, or members of a separately modelled regime.
+
+\sourcefile{analyse/production_summary/production_quality_audit.csv}
+\sourcefile{analyse/production_summary/production_property_distributions.png}
+
+\subsection{Interim histogram-based campaign projection: 23 August 2026}
+\label{sec:production-runtime-projection}
+
+The frozen pre-resume completed-point distribution underlying Figure~\ref{fig:production-runtime-correlations-interim} permits an explicit interim projection for the first 8,008 manifest rows, which constitute the accepted linear-uniform BSW batch. It does not yet support a numerical projection for the final 4,004 accepted log-uniform rows. The following calculation therefore estimates only the linear component of the planned 12,012-point campaign and retains the original $N=820$ runtime cohort. The historical proxy in Figure~\ref{fig:production-runtime-histogram-interim} is not used in this projection because its resume additions are conservative walltime substitutions rather than exact solver runtimes.
+
+For runtime class $j$, let $n_j$ be its observed count among the $N=820$ completed points, $p_j=n_j/N$ its empirical probability, and $\bar t_j$ its observed mean runtime in minutes. For a target of $M_{\mathrm{lin}}=8008$ points, the expected class count and GPU-hours are
+\begin{equation}
+  \widehat m_j=M_{\mathrm{lin}}p_j,
+  \qquad
+  \widehat G_j=\frac{M_{\mathrm{lin}}p_j\bar t_j}{60}.
+  \label{eq:histogram-runtime-projection}
+\end{equation}
+The classwise values in Table~\ref{tab:runtime-projection-linear8008} make the projection auditable without requiring a statistical model of the intrinsic parameters.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Frozen pre-resume histogram projection from 820 completed material points to the 8,008-point accepted linear-uniform BSW batch. Intervals are half-open except for the final open-ended class.}
+\label{tab:runtime-projection-linear8008}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Runtime class (min) & $n_j$ & $p_j$ (\%) & $\widehat m_j$ & $\bar t_j$ (min) & $\widehat G_j$ (GPU-h) \\
+\midrule
+$[0,30)$ & 402 & 49.02 & 3925.9 & 22.63 & 1480.6 \\
+$[30,60)$ & 113 & 13.78 & 1103.5 & 43.00 & 790.8 \\
+$[60,120)$ & 145 & 17.68 & 1416.0 & 87.59 & 2067.2 \\
+$[120,180)$ & 72 & 8.78 & 703.1 & 147.56 & 1729.3 \\
+$[180,240)$ & 88 & 10.73 & 859.4 & 208.92 & 2992.5 \\
+$[240,\infty)$ & 0 & 0.00 & 0.0 & -- & 0.0 \\
+\midrule
+Total & 820 & 100.00 & 8008.0 & -- & 9060.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The class means are combined through their observed probabilities. The resulting weighted overall mean is
+\begin{equation}
+  \bar t=\sum_j p_j\bar t_j=67.88\ \text{min}.
+  \label{eq:overall-mean-runtime}
+\end{equation}
+Summing the class contributions is therefore equivalently obtained from the overall mean:
+\begin{equation}
+  \widehat G_{\mathrm{lin}}
+  =\sum_j\widehat G_j
+  =\frac{M_{\mathrm{lin}}\bar t}{60}
+  =9060.4\ \text{GPU-h}.
+  \label{eq:linear-batch-gpu-hours}
+\end{equation}
+At continuously utilised capacity of 56 GPUs, division by $56\times24$ gives an idealised duration of approximately 6.74 days. This conversion is a work-conserving capacity estimate, not a prediction of queueing time or exact Slurm makespan.
+
+Sampling uncertainty within the completed cohort was quantified by a non-parametric bootstrap. Each of 10,000 replicates draws 820 runtimes with replacement from the observed completed cases, calculates their mean, and scales that mean to 8,008 points. A fixed seed of 20,260,823 makes the calculation reproducible. The resulting central 90\% interval is 8564.4--9543.6 GPU-h; after the same idealised 56-GPU conversion, the interval is 6.37--7.10 days and its bootstrap median is 6.73 days.
+
+\warningbox{\textbf{Interpretation boundary.} The bootstrap quantifies finite-sample variation only within the frozen pre-resume cohort of 820 completed cases. It does not correct the preferential absence of slow timeout and resume cases, include GPU time consumed by failed or interrupted attempts, or model scheduler queueing and load imbalance. The zero count in the open-ended class therefore means only that no point in this frozen metadata snapshot exceeds 240 minutes of retained successful structure time. Figure~\ref{fig:production-runtime-histogram-interim} shows the terminal campaign history under explicit full-timeout assumptions, but its proxy values cannot replace exact cumulative runtimes in this projection.}
+
+The complete campaign requires
+\begin{equation}
+  G_{\mathrm{total}}=G_{\mathrm{lin}}+G_{\log},
+  \qquad M_{\log}=4004.
+  \label{eq:full-campaign-runtime}
+\end{equation}
+No numerical value is assigned to $G_{\log}$ because the current ordered production cohort samples the linear-uniform batch only. Extending the 8,008-point estimate to all 12,012 points would impose an unverified equality between the linear- and log-uniform runtime distributions.
+
+\sourcefile{analyse/project_runtime_histogram.py}
+\sourcefile{analyse/runtime_projection_linear8008_interim.csv}
+\sourcefile{outputs/bsw_full12012_h2_tom/*/run_metadata.json}
+
+\section{Assumption and decision register}
+\label{sec:assumptions}
+
+\subsection{Assumptions}
+
+\begin{longtable}{@{}p{12mm}p{50mm}p{62mm}@{}}
+\toprule
+ID & Working assumption & Required validation or consequence \\
+\midrule
+\endfirsthead
+\toprule
+ID & Working assumption & Required validation or consequence \\
+\midrule
+\endhead
+A1 & Ten fixed eight-grain structures adequately represent the desired microstructure ensemble. & Repeat selected material points with larger independently generated ensembles and quantify convergence of $H_c$, $J_r$, $M_r$, and $BH_{\max}$. \\
+A2 & Reusing identical structures across material points improves comparability without introducing unacceptable structural bias. & Compare fixed-ensemble and resampled-ensemble estimates on a controlled subset. \\
+A3 & Target-$h=2\,\mathrm{nm}$ meshes provide useful labels even when $l_A$ or $l_K$ is below 2 nm. & Perform targeted H1/H2 convergence tests, especially near the shortest length scales and large runtime tails. \\
+A4 & Tom's $H_K$-scaled field range captures the relevant descending reversal process for every accepted BSW point. & Flag curves that switch before zero, fail to saturate, do not reach reversal, or do not bracket the intended internal-field crossings. \\
+A5 & The scalar internal correction $N_{\mathrm{eff}}=1/3$ is an adequate convention for the cubic ensemble. & Treat internal quantities as convention-dependent and compare with external quantities; audit negative internal remanence cases. \\
+A6 & The 2:1 mixture of accepted linear- and log-uniform BSW proposals is acceptable for training. & Preserve proposal provenance in data splits and avoid interpreting the mixture as a physical material distribution. \\
+A7 & Resume-after-timeout produces results equivalent to uninterrupted execution. & Compare metadata, final curves, and solver summaries for selected resumed and uninterrupted tasks. \\
+A8 & A surrogate trained on these labels is useful even before experimental validation. & Restrict claims to approximation of the defined numerical workflow and quantify out-of-distribution behaviour. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Recorded decisions}
+
+\begin{longtable}{@{}p{12mm}p{48mm}p{64mm}@{}}
+\toprule
+ID & Decision & Rationale and boundary \\
+\midrule
+\endfirsthead
+\toprule
+ID & Decision & Rationale and boundary \\
+\midrule
+\endhead
+D1 & Use ten reproducible structures for initial production. & Establishes a fixed cost and deterministic ensemble comparison; ensemble convergence remains open. \\
+D2 & Use existing H2 structures for the first 1,000-point production block. & Enables immediate production and exposes failure regions; it does not establish H2 convergence. \\
+D3 & Retain all 12,012 BSW intrinsic points and their original order. & Preserves source provenance; the first 1,000 ordered points cover only the linear batch. \\
+D4 & Use Tom's $H_K$-scaled sweep with BSW direction $[0,0.01745,0.99984]$. & Combines the existing multigrain sweep logic with the BSW directional perturbation. \\
+D5 & Store histories and scalar outputs, but no routine field snapshots or plots. & Limits storage while preserving the curves needed to recompute extrinsic properties. \\
+D6 & Treat the first 1,000 points as a validation gate. & Scaling to 12,012 points depends on numerical QC, runtime-tail handling, and preliminary learnability. \\
+\bottomrule
+\end{longtable}
+
+\section{Known limitations and validation gates}
+\label{sec:limitations}
+
+\begin{enumerate}
+  \item \textbf{Ensemble uncertainty.} Ten structures are not yet shown to converge the ensemble mean. Structure-to-structure standard deviations are stored and should be used to quantify label uncertainty.
+  \item \textbf{Spatial discretisation.} The original BSW acceptance threshold is 1 nm, while the multigrain base meshes target 2 nm. A separate H1 structure-generation attempt showed substantially larger meshing cost; this is an operational observation, not a convergence argument.
+  \item \textbf{Restricted microstructure model.} The geometry contains eight idealised Voronoi grains, no explicit grain-boundary phase, no defects, and no temperature.
+  \item \textbf{Global material values.} Every grain within a material point shares the same $A$, $K_1$, and $M_s$. Only geometry and easy-axis direction vary.
+  \item \textbf{Descending branch only.} The workflow does not calculate a closed major loop. All extracted targets must be interpreted as properties of the specified descending protocol.
+  \item \textbf{Field-window validity.} Negative remanence or missing internal-field crossings may reflect protocol coverage or post-processing conventions rather than an ordinary hard-magnet response.
+  \item \textbf{Runtime censoring.} Four-hour timeouts preferentially censor difficult material points. Runtime and property statistics based only on completed first-pass tasks are biased toward faster cases.
+  \item \textbf{Sampling prior.} The mixed BSW proposal distribution and the ordered first-1,000 block are not physical population samples.
+  \item \textbf{Model claim.} A successful ML fit initially validates predictability of the workflow output, not transfer to experimental materials or unseen microstructures.
+\end{enumerate}
+
+Before full production, the following gates should be evaluated:
+\begin{itemize}
+  \item decide how the four field-protocol exceptions are represented, extended, or excluded without fabricating internal targets;
+  \item classify the three negative external-remanence and 55 negative internal-remanence flags against the intended training labels;
+  \item quantify runtime and solver-iteration tails against intrinsic descriptors;
+  \item run a small H1/H2 convergence matrix across easy and difficult points;
+  \item repeat selected points with larger structure ensembles;
+  \item train a preliminary surrogate with splits that respect BSW batch provenance;
+  \item compare predictive error with finite-ensemble label uncertainty.
+\end{itemize}
+
+\section{Reproducibility appendix}
+\label{sec:reproducibility}
+
+\subsection{Repository baselines}
+
+\begin{table}[H]
+\centering
+\caption{Principal software and data baselines recorded by the completed runs.}
+\label{tab:commits}
+\begin{tabularx}{\linewidth}{@{}p{0.25\linewidth}p{0.22\linewidth}X@{}}
+\toprule
+Component & Commit & Role \\
+\midrule
+Solver \code{mumag\_matrixfree2} & \code{5476f5fd630d} & Tommos loop, assembly, minimisation, and output \\
+50-point workflow & \code{5082c047b17d} & Manifest-driven runner and analyser before final direction decision \\
+Production workflow & \code{f9b873481d62} & BSW direction, provenance analyses, presentation update \\
+Local H2 rename/environment & \code{a43ddde} & Structure-directory clarification and independent Pixi environment \\
+BSW log generator & \code{43aead5} & Historical log-uniform proposal implementation \\
+BSW committed dataset & \code{8597bc0}--\code{e2cce63} & Data addition, cleanup, filename and header evolution \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Principal paths}
+
+\begin{longtable}{@{}p{50mm}p{84mm}@{}}
+\toprule
+Purpose & Repository-relative path \\
+\midrule
+Intrinsic source data & \path{intrinsic_parmater_samples/single_grain_cube_50nm_aligned.csv} \\
+Production manifest & \path{intrinsic_parmater_samples/bsw_intrinsic_manifest.csv} \\
+Fixed H2 structures & \path{evaluate_materials/base_structures_h2/structure_01..10} \\
+Material-point runner & \path{evaluate_materials/run_bsw_material_point.py} \\
+Ensemble analysis & \path{evaluate_materials/analyze_bsw_material_point.py} \\
+MPSD array script & \path{evaluate_materials/slurm/run_bsw_array_mpsd.slurm} \\
+Sampling analyses & \path{analyse/sampling_test/} \\
+Runtime analysis & \path{analyse/plot_runtime_correlations.py} \\
+Production property and QC analysis & \path{analyse/production_summary/} \\
+50-point outputs & \path{outputs/bsw_tom50/} \\
+Transferred production snapshot & \path{outputs/bsw_full12012_h2_tom/} \\
+\bottomrule
+\end{longtable}
+
+\subsection{Final-run records still required}
+
+The 1,000-point solver block is terminal. The following artifacts or decisions are still required before treating it as a production-ready training dataset:
+\begin{itemize}
+  \item a pipe-separated \code{sacct} export with task state, elapsed time, time limit, node, and exit code;
+  \item an explicit policy for the four field-protocol exceptions and unavailable internal targets;
+  \item a final aggregated table containing 996 scalar rows plus four explicit status rows;
+  \item preservation of \path{analyse/production_summary/production_quality_audit.csv} with the released snapshot;
+  \item updated runtime and parameter-correlation figures using the uncensored final cohort;
+  \item an amendment to this protocol recording any change in walltime, mesh, field protocol, or filtering.
+\end{itemize}
+
+\section{Revision record}
+
+\begin{tabularx}{\linewidth}{@{}p{22mm}p{25mm}X@{}}
+\toprule
+Revision & Date & Change \\
+\midrule
+0.1 & 22 Aug 2026 & Initial reconstruction of setup, BSW provenance, pilots, production state, assumptions, and validation gates. \\
+0.2 & 24 Aug 2026 & Recorded terminal 1,000-point solver state, three resume rounds, four field-protocol exceptions, BSW-style property maps, scalar distributions, and row-level quality-control flags. \\
+0.3 & 26 Aug 2026 & Normalised explicit clock times to UTC, extended the chronological record through terminal production, and documented the historical resume-aware wall-clock proxy. \\
+\bottomrule
+\end{tabularx}
+
+\end{document}

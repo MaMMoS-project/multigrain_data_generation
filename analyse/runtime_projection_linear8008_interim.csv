@@ -1,0 +1,10 @@
+row_type,class_label,lower_minutes,upper_minutes,observed_count,observed_probability,observed_mean_minutes,projected_count,projected_gpu_hours,bootstrap_p05_gpu_hours,bootstrap_p50_gpu_hours,bootstrap_p95_gpu_hours,ideal_p05_days_at_56_gpus,ideal_p50_days_at_56_gpus,ideal_p95_days_at_56_gpus,bootstrap_replicates,bootstrap_seed,note
+runtime_class,very_fast,0.0,30.0,402,0.490243902,22.628977,3925.873171,1480.641539,,,,,,,,,"Half-open interval [lower, upper); final interval is open-ended."
+runtime_class,fast,30.0,60.0,113,0.137804878,42.996308,1103.541463,790.803472,,,,,,,,,"Half-open interval [lower, upper); final interval is open-ended."
+runtime_class,medium,60.0,120.0,145,0.176829268,87.590133,1416.048780,2067.198359,,,,,,,,,"Half-open interval [lower, upper); final interval is open-ended."
+runtime_class,slow,120.0,180.0,72,0.087804878,147.559973,703.141463,1729.258926,,,,,,,,,"Half-open interval [lower, upper); final interval is open-ended."
+runtime_class,very_slow,180.0,240.0,88,0.107317073,208.923251,859.395122,2992.460376,,,,,,,,,"Half-open interval [lower, upper); final interval is open-ended."
+runtime_class,resume_range,240.0,,0,0.000000000,,0.000000,0.000000,,,,,,,,,"Half-open interval [lower, upper); final interval is open-ended."
+linear_batch_total,accepted_linear_uniform_batch,,,820,1.000000000,67.884835,8008.000000,9060.362673,8564.391040,9050.676270,9543.633495,6.372315,6.734134,7.100918,10000,20260823,Interim completed-case projection; timeout and resume censoring is not corrected.
+unresolved_log_batch,accepted_log_uniform_batch,,,,,,4004.000000,,,,,,,,,,No numerical runtime projection: current completed production cohort represents the ordered linear-uniform batch.
+full_campaign,mixed_12012_point_campaign,,,,,,12012.000000,,,,,,,,,,Total GPU-hours remain G_linear + G_log; G_log is unresolved.
