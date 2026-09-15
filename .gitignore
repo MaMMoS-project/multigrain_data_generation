@@ -19,3 +19,10 @@ slurm-*.err
 runs/
 simulation_runs/
 outputs/
+
+# Local analysis workspace
+/analyse/
+
+# Local documentation and presentation
+/multigrain_documentation/
+/multigrain_presentation/
