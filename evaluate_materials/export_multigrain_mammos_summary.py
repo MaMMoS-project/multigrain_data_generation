@@ -10,10 +10,10 @@ from pathlib import Path
 import mammos_entity as me
 import numpy as np
 
-from analyze_bsw_material_point import MU0, interpolate_at, load_mh, maximum_energy_product
+from analyze_bsw_material_point import MU0
 
 
-RESULT_KEYS = ("Hc", "Hc_std", "Mr", "Mr_std", "BHmax", "BHmax_std")
+RESULT_KEYS = ("Hc", "Mr", "BHmax")
 
 
 def parse_args() -> argparse.Namespace:
@@ -47,7 +47,7 @@ def parse_args() -> argparse.Namespace:
         "--expected-structures",
         type=int,
         default=10,
-        help="Number of independent grain structures required for each spread.",
+        help="Number of independent grain structures used for each ensemble.",
     )
     return parser.parse_args()
 
@@ -100,99 +100,15 @@ def read_summary(path: Path, expected_sample_id: str) -> dict[str, str] | None:
     return rows[0]
 
 
-def metric_standard_deviation(values: list[float], expected_count: int) -> float:
-    """Return a population standard deviation for a complete finite ensemble.
-
-    Args:
-        values: Scalar values obtained from individual structure curves.
-        expected_count: Required number of finite structure values.
-
-    Returns:
-        Population standard deviation, or NaN for an incomplete ensemble.
-    """
-    data = np.asarray(values, dtype=np.float64)
-    if data.size != expected_count or not np.all(np.isfinite(data)):
-        return math.nan
-    return float(np.std(data, ddof=0))
-
-
-def structure_metric_spreads(
-    run_directory: Path,
-    demag_factor: float,
-    expected_count: int,
-) -> dict[str, float]:
-    """Compute scalar-property spreads across individual structure curves.
-
-    Args:
-        run_directory: Material-point result directory.
-        demag_factor: Effective scalar demagnetization factor.
-        expected_count: Required number of structure curves.
-
-    Returns:
-        Population standard deviations for external coercivity, external remanence,
-        and maximum energy product. A spread is NaN if any required structure value
-        cannot be evaluated.
-    """
-    curve_paths = sorted(run_directory.glob("structure_*/hyst_isotrop/isotrop.mh"))
-    if len(curve_paths) != expected_count:
-        return {"Hc_std": math.nan, "Mr_std": math.nan, "BHmax_std": math.nan}
-
-    coercivities_A_per_m: list[float] = []
-    remanences_A_per_m: list[float] = []
-    energy_products_J_per_m3: list[float] = []
-
-    for curve_path in curve_paths:
-        curve = load_mh(curve_path)
-        field_T = curve[:, 0]
-        polarization_T = curve[:, 1]
-
-        try:
-            coercivity_T = abs(interpolate_at(polarization_T, field_T, 0.0))
-            coercivities_A_per_m.append(coercivity_T / MU0)
-        except ValueError:
-            coercivities_A_per_m.append(math.nan)
-
-        try:
-            remanence_T = interpolate_at(field_T, polarization_T, 0.0)
-            remanences_A_per_m.append(remanence_T / MU0)
-        except ValueError:
-            remanences_A_per_m.append(math.nan)
-
-        internal_field_T = field_T - demag_factor * polarization_T
-        internal_field_A_per_m = internal_field_T / MU0
-        magnetic_flux_density_T = internal_field_T + polarization_T
-        try:
-            energy_products_J_per_m3.append(
-                maximum_energy_product(
-                    internal_field_A_per_m,
-                    magnetic_flux_density_T,
-                )
-            )
-        except ValueError:
-            energy_products_J_per_m3.append(math.nan)
-
-    return {
-        "Hc_std": metric_standard_deviation(
-            coercivities_A_per_m, expected_count
-        ),
-        "Mr_std": metric_standard_deviation(remanences_A_per_m, expected_count),
-        "BHmax_std": metric_standard_deviation(
-            energy_products_J_per_m3, expected_count
-        ),
-    }
-
-
 def collect_export_columns(
     manifest_rows: list[dict[str, str]],
     runs_root: Path,
-    expected_structures: int,
 ) -> tuple[dict[str, list[str] | list[float]], int]:
-    """Collect inputs, ensemble properties, and structure-level spreads.
+    """Collect inputs and ensemble properties.
 
     Args:
         manifest_rows: Complete ordered input manifest.
         runs_root: Directory containing material-point results.
-        expected_structures: Required number of structures per material point.
 
     Returns:
         Column-oriented export data and number of missing ensemble analyses.
@@ -222,18 +138,9 @@ def collect_export_columns(
                 columns[key].append(math.nan)
             continue
 
-        demag_factor = float(summary["demag_factor"])
         columns["Hc"].append(float(summary["mu0_Hc_external_T"]) / MU0)
         columns["Mr"].append(float(summary["J_remanence_external_T"]) / MU0)
         columns["BHmax"].append(float(summary["BHmax_J_per_m3"]))
-        spreads = structure_metric_spreads(
-            run_directory,
-            demag_factor,
-            expected_structures,
-        )
-        columns["Hc_std"].append(spreads["Hc_std"])
-        columns["Mr_std"].append(spreads["Mr_std"])
-        columns["BHmax_std"].append(spreads["BHmax_std"])
 
     return columns, missing_analyses
 
@@ -241,7 +148,6 @@ def collect_export_columns(
 def write_mammos_csv(
     output_path: Path,
     columns: dict[str, list[str] | list[float]],
-    missing_analyses: int,
     expected_structures: int,
 ) -> None:
     """Write the compact campaign table in MaMMoS CSV v3 format.
@@ -249,35 +155,14 @@ def write_mammos_csv(
     Args:
         output_path: Destination file path.
         columns: Column-oriented export data.
-        missing_analyses: Number of rows without derived output properties.
         expected_structures: Number of structures in each ensemble.
     """
-    sample_count = len(columns["sample_id"])
-    analyzed_mask = np.isfinite(np.asarray(columns["Hc"], dtype=np.float64))
-    unavailable_spreads = {
-        key: int(
-            np.count_nonzero(
-                analyzed_mask
-                & ~np.isfinite(np.asarray(columns[key], dtype=np.float64))
-            )
-        )
-        for key in ("Hc_std", "Mr_std", "BHmax_std")
-    }
     description = (
         "Micromagnetic descending-branch simulations of an 80 nm multigrain cube "
-        "with eight grains on the H2 mesh. Each material point uses "
-        f"{expected_structures} fixed grain structures. Hc and Mr use the external-"
-        "field convention. BHmax is evaluated from the internal B(H) curve with "
-        "demagnetization factor 1/3. Central outputs are derived from the ensemble-"
-        "mean hysteresis curve; *_std columns are population standard deviations "
-        "of the corresponding scalar property across the individual structures "
-        f"(ddof=0). The table contains {sample_count} input points; "
-        f"{missing_analyses} non-analyzable points retain their inputs and use NaN "
-        "for all output properties. Among otherwise analyzable points, an individual "
-        "spread remains NaN unless all structure curves provide that scalar property: "
-        f"Hc_std={unavailable_spreads['Hc_std']}, "
-        f"Mr_std={unavailable_spreads['Mr_std']}, and "
-        f"BHmax_std={unavailable_spreads['BHmax_std']} unavailable rows."
+        "with eight grains and BSW-sampled Ms, A, and K1. Each material point uses "
+        f"{expected_structures} fixed H2-mesh structures. Hc and Mr use the external-"
+        "field convention. Source: "
+        "https://github.com/MaMMoS-project/multigrain_data_generation"
     )
     collection = me.EntityCollection(
         description=description,
@@ -290,39 +175,15 @@ def write_mammos_csv(
             unit="A / m",
             description="External coercive field of the ensemble-mean curve.",
         ),
-        Hc_std=me.Hc(
-            np.asarray(columns["Hc_std"], dtype=np.float64),
-            unit="A / m",
-            description=(
-                "Population standard deviation of external coercivity across "
-                "the individual structure curves."
-            ),
-        ),
         Mr=me.Mr(
             np.asarray(columns["Mr"], dtype=np.float64),
             unit="A / m",
             description="Signed external remanence of the ensemble-mean curve.",
         ),
-        Mr_std=me.Mr(
-            np.asarray(columns["Mr_std"], dtype=np.float64),
-            unit="A / m",
-            description=(
-                "Population standard deviation of signed external remanence across "
-                "the individual structure curves."
-            ),
-        ),
         BHmax=me.BHmax(
             np.asarray(columns["BHmax"], dtype=np.float64),
             unit="J / m3",
             description="Maximum energy product of the ensemble-mean curve.",
-        ),
-        BHmax_std=me.BHmax(
-            np.asarray(columns["BHmax_std"], dtype=np.float64),
-            unit="J / m3",
-            description=(
-                "Population standard deviation of maximum energy product across "
-                "the individual structure curves."
-            ),
         ),
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -343,22 +204,15 @@ def main() -> None:
     columns, missing_analyses = collect_export_columns(
         manifest_rows,
         args.runs_root,
-        args.expected_structures,
     )
     write_mammos_csv(
         args.output,
         columns,
-        missing_analyses,
         args.expected_structures,
     )
     print(f"Input rows: {len(manifest_rows)}")
     print(f"Analyzed rows: {len(manifest_rows) - missing_analyses}")
     print(f"Rows with NaN outputs: {missing_analyses}")
-    for key in ("Hc_std", "Mr_std", "BHmax_std"):
-        unavailable = int(
-            np.count_nonzero(~np.isfinite(np.asarray(columns[key], dtype=np.float64)))
-        )
-        print(f"Rows with unavailable {key}: {unavailable}")
     print(f"MaMMoS CSV: {args.output.resolve()}")
 
 
