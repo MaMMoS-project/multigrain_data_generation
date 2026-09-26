@@ -23,6 +23,7 @@ WORKFLOW_REPO=${WORKFLOW_REPO:-${PROJECT_PARENT}/multigrain_data_generation}
 SELECTION_FILE=${SELECTION_FILE:-${WORKFLOW_REPO}/intrinsic_parmater_samples/bsw_rj_below_0p95_pilot56.csv}
 SELECTION_NAME=$(basename "${SELECTION_FILE}" .csv)
 RUNS_ROOT=${RUNS_ROOT:-${PROJECT_PARENT}/multigrain_runs/bsw_soft_magnets_fixed5T/${SELECTION_NAME}}
+PYTHON_BIN=${PYTHON_BIN:-${SOLVER_REPO}/.pixi/envs/cuda/bin/python}
 if [[ -z "${STRUCTURES_DIR:-}" ]]; then
     if [[ -d "${WORKFLOW_REPO}/evaluate_materials/base_structures_h2" ]]; then
         STRUCTURES_DIR=${WORKFLOW_REPO}/evaluate_materials/base_structures_h2
@@ -47,6 +48,10 @@ if [[ ! -d "${STRUCTURES_DIR}" ]]; then
     echo "H2 structures not found: ${STRUCTURES_DIR}" >&2
     exit 2
 fi
+if [[ ! -x "${PYTHON_BIN}" ]]; then
+    echo "CUDA Python interpreter not found or not executable: ${PYTHON_BIN}" >&2
+    exit 2
+fi
 
 SAMPLE_ID=$(awk -F',' -v task="${SLURM_ARRAY_TASK_ID}" 'NR == task + 1 {gsub(/\r/, "", $1); print $1}' "${SELECTION_FILE}")
 if [[ -z "${SAMPLE_ID}" ]]; then
@@ -61,6 +66,12 @@ export PYTHONNOUSERSITE=1
 export JAX_ENABLE_X64=True
 export PYTHONUNBUFFERED=1
 export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export PATH="$(dirname "${PYTHON_BIN}"):${PATH}"
+
+if ! command -v tommos-loop >/dev/null 2>&1; then
+    echo "tommos-loop not found in CUDA environment PATH." >&2
+    exit 2
+fi
 
 echo "=== BSW soft-magnet fixed-field material point ==="
 echo "Job: ${SLURM_JOB_ID}"
@@ -72,11 +83,14 @@ echo "Workflow repository: ${WORKFLOW_REPO}"
 echo "Selection: ${SELECTION_FILE}"
 echo "Runs root: ${RUNS_ROOT}"
 echo "H2 structures: ${STRUCTURES_DIR}"
+echo "Python interpreter: ${PYTHON_BIN}"
+echo "Tommos executable: $(command -v tommos-loop)"
 echo "Field protocol: +5 T to -5 T in -0.005 T steps (2001 points)"
 
 cd "${SOLVER_REPO}"
 git rev-parse HEAD
-pixi run -e cuda python -c 'import jax; print("JAX devices:", jax.devices())'
+"${PYTHON_BIN}" --version
+"${PYTHON_BIN}" -c 'import jax; print("JAX devices:", jax.devices())'
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 
 GPU_LOG=${SAMPLE_RUN_DIR}/gpu_samples.csv
@@ -93,7 +107,7 @@ cleanup_gpu_monitor() {
 trap cleanup_gpu_monitor EXIT
 
 /usr/bin/time -v -o "${SAMPLE_RUN_DIR}/runner_time.txt" \
-    pixi run -e cuda python "${WORKFLOW_REPO}/evaluate_materials/run_bsw_material_point.py" \
+    "${PYTHON_BIN}" "${WORKFLOW_REPO}/evaluate_materials/run_bsw_material_point.py" \
     --sample-id "${SAMPLE_ID}" \
     --manifest "${WORKFLOW_REPO}/intrinsic_parmater_samples/bsw_intrinsic_manifest.csv" \
     --structures-dir "${STRUCTURES_DIR}" \
@@ -105,7 +119,7 @@ trap cleanup_gpu_monitor EXIT
     --resume
 
 /usr/bin/time -v -o "${SAMPLE_RUN_DIR}/analysis_time.txt" \
-    pixi run -e cuda python "${WORKFLOW_REPO}/evaluate_materials/analyze_bsw_material_point.py" \
+    "${PYTHON_BIN}" "${WORKFLOW_REPO}/evaluate_materials/analyze_bsw_material_point.py" \
     --run-dir "${SAMPLE_RUN_DIR}" \
     --demag-factor 0.3333333333333333
 
