@@ -68,8 +68,8 @@ export PYTHONUNBUFFERED=1
 export XLA_PYTHON_CLIENT_PREALLOCATE=false
 export PATH="$(dirname "${PYTHON_BIN}"):${PATH}"
 
-if ! command -v tommos-loop >/dev/null 2>&1; then
-    echo "tommos-loop not found in CUDA environment PATH." >&2
+if ! command -v tommos >/dev/null 2>&1; then
+    echo "tommos not found in CUDA environment PATH." >&2
     exit 2
 fi
 
@@ -84,7 +84,7 @@ echo "Selection: ${SELECTION_FILE}"
 echo "Runs root: ${RUNS_ROOT}"
 echo "H2 structures: ${STRUCTURES_DIR}"
 echo "Python interpreter: ${PYTHON_BIN}"
-echo "Tommos executable: $(command -v tommos-loop)"
+echo "Tommos executable: $(command -v tommos)"
 echo "Field protocol: +5 T to -5 T in -0.005 T steps (2001 points)"
 
 cd "${SOLVER_REPO}"
