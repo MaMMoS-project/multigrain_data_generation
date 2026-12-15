@@ -204,6 +204,15 @@ pixi run --locked python -m unittest discover -s tests -v
 
 Run from the workflow checkout on the MPSD login node. The GPU environment uses the Tommos revision pinned in [pixi.toml](pixi.toml) and the Linux CUDA dependencies recorded in [pixi.lock](pixi.lock).
 
+The lockfile requires Pixi 0.84.2 or newer. Check with `pixi --version`. If the cluster provides an older version, install 0.84.2 in your user directory for this workflow. [Pixi installation guide](https://pixi.prefix.dev/v0.84.2/installation/)
+
+```bash
+curl -fsSL https://pixi.sh/install.sh | \
+  PIXI_VERSION=v0.84.2 PIXI_BIN_DIR="$HOME/.local/pixi-0.84.2/bin" PIXI_NO_PATH_UPDATE=1 sh
+export PATH="$HOME/.local/pixi-0.84.2/bin:$PATH"
+pixi --version
+```
+
 ```bash
 CMAKE_BUILD_PARALLEL_LEVEL=2 UV_CONCURRENT_BUILDS=1 \
   pixi install --locked -e cuda --concurrent-solves 1 --concurrent-downloads 2
