@@ -48,17 +48,50 @@ The multigrain exports use MaMMoS CSV v3. Use `mammos_entity.from_csv(...)` or s
 
 ## Model and quantities
 
-| Quantity | Unit | Definition |
-| --- | --- | --- |
-| `Ms`, `A`, `K1` | A/m, J/m, J/m³ | Saturation magnetization, exchange stiffness, and uniaxial anisotropy constant. Each material point uses the same values across its eight grains. |
-| `Js_T` | T | Saturation polarization $J_s=\mu_0 M_s$. |
-| `Hc` | A/m | Magnitude of the external coercive field at zero mean polarization. |
-| `Mr` | A/m | Signed remanent magnetization at zero applied field. |
-| `BHmax` | J/m³ | Maximum of $-HB$ on the second-quadrant, piecewise-linear internal $B(H)$ curve. The analysis applies the scalar correction $H_{\mathrm{int}}=H_{\mathrm{ext}}-J_\parallel/(3\mu_0)$. |
+### Material parameters
 
-The runner starts from uniform magnetization along $+z$ and applies the field along `[0, 0.01745, 0.99984]`. The original protocol spans $+1.5$ to $-1.5$ times the anisotropy-field scale $\mu_0 H_K=2K_1/M_s$ in 400 intervals. The fixed-field protocol goes from $+5$ to $-5$ T in steps of $-0.005$ T, giving 2,001 field points. The runner records the sweep and writes its minimizer settings to `isotrop.p2`.
+Each material point uses the same `Ms`, `A`, and `K1` values across its eight grains.
 
-The analysis treats the first two columns of `isotrop.mh` as applied field $\mu_0 H_{\mathrm{ext}}$ and parallel polarization $J_\parallel$, both in tesla. It averages duplicate field entries and linearly interpolates the structure curves onto the overlapping portion of the first structure's field grid. It computes the scalar results from the mean curve. In `ensemble_curve.csv`, `B_ext_T` is the applied field in tesla and `J_std_T` is the population standard deviation of polarization across structures at that field.
+- **Saturation magnetization** · `Ms` in A/m
+- **Exchange stiffness** · `A` in J/m
+- **Uniaxial anisotropy constant** · `K1` in J/m³
+- **Saturation polarization** · `Js_T` in T, with $J_s=\mu_0 M_s$
+
+### Reported properties
+
+- **External coercive field** · `Hc` in A/m
+
+  Magnitude of the external field at zero mean polarization.
+
+- **Remanent magnetization** · `Mr` in A/m
+
+  Signed magnetization at zero applied field.
+
+- **Maximum energy product** · `BHmax` in J/m³
+
+  Maximum of $-HB$ on the second-quadrant, piecewise-linear internal $B(H)$ curve. The analysis applies the scalar correction $H_{\mathrm{int}}=H_{\mathrm{ext}}-J_\parallel/(3\mu_0)$.
+
+### Field sweeps and ensemble analysis
+
+- **Field setup** · `isotrop.p2`
+
+  The runner starts from uniform magnetization along $+z$ and applies the field along `[0, 0.01745, 0.99984]`. It records the sweep and minimizer settings in this file.
+
+- **Anisotropy-scaled sweep**
+
+  The original protocol spans $+1.5$ to $-1.5$ times the anisotropy-field scale $\mu_0 H_K=2K_1/M_s$ in 400 intervals.
+
+- **Fixed-field sweep**
+
+  The rerun goes from $+5$ to $-5$ T in steps of $-0.005$ T, giving 2,001 field points.
+
+- **Curve inputs** · `isotrop.mh`
+
+  The analysis treats the first two columns as applied field $\mu_0 H_{\mathrm{ext}}$ and parallel polarization $J_\parallel$, both in tesla.
+
+- **Ensemble statistics** · `ensemble_curve.csv`
+
+  The analysis averages duplicate field entries and linearly interpolates the structure curves onto the overlapping portion of the first structure's field grid. It computes the scalar results from the mean curve. `B_ext_T` is the applied field in tesla, and `J_std_T` is the population standard deviation of polarization across structures at that field.
 
 ## Structures and scripts
 
