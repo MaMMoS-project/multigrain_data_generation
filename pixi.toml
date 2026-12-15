@@ -17,4 +17,4 @@ scipy = "*"
 
 [pypi-dependencies]
 mammos-entity = ">=0.14,<0.15"
-tommos = { path = "../mumag_matrixfree2", editable = true }
+tommos = { git = "https://github.com/MaMMoS-project/tommos.git", rev = "qef4c0cef6e2aac2a26bad53624290bc32654f153" }
