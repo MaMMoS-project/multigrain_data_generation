@@ -178,6 +178,12 @@ git clone --no-checkout https://github.com/MaMMoS-project/tommos.git
 git -C tommos checkout --detach ef4c0cef6e2aac2a26bad53624290bc32654f153
 ```
 
+### Install `tommos` for cuda
+
+```bash
+cd tommos
+pixi install -e cuda
+```
 
 ### Check the inputs locally
 
