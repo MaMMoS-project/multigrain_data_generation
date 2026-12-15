@@ -162,7 +162,8 @@ def write_mammos_csv(
         "with eight grains and BSW-sampled Ms, A, and K1. Each material point uses "
         f"{expected_structures} fixed H2-mesh structures. Hc and Mr use the external-"
         "field convention. Source: "
-        "https://github.com/MaMMoS-project/multigrain_data_generation"
+        "https://github.com/MaMMoS-project/multigrain_data_generation/"
+        "tree/40d1cb0efdfbd0cbaeef32b448cf7ebbbea4eebe"
     )
     collection = me.EntityCollection(
         description=description,

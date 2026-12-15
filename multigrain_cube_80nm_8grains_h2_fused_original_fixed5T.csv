@@ -1,6 +1,6 @@
 # mammos csv v3
 #----------------------------------------
-# Fused micromagnetic descending-branch simulations of an 80 nm multigrain cube with eight grains and BSW-sampled Ms, A, and K1. 9579 material points use the original K1-scaled 401-point field protocol; 2433 points selected by max(J)/Js < 0.95 in the original campaign use the fixed +5 T to -5 T protocol with 5 mT increments (2001 points). Each material point uses 10 fixed H2-mesh structures. Hc and Mr use the external-field convention. Source: https://github.com/MaMMoS-project/multigrain_data_generation
+# Fused micromagnetic descending-branch simulations of an 80 nm multigrain cube with eight grains and BSW-sampled Ms, A, and K1. 9579 material points use the original K1-scaled 401-point field protocol; 2433 points selected by max(J)/Js < 0.95 in the original campaign use the fixed +5 T to -5 T protocol with 5 mT increments (2001 points). Each material point uses 10 fixed H2-mesh structures. Hc and Mr use the external-field convention. Source: https://github.com/MaMMoS-project/multigrain_data_generation/tree/40d1cb0efdfbd0cbaeef32b448cf7ebbbea4eebe
 #----------------------------------------
 ,SpontaneousMagnetization,ExchangeStiffnessConstant,MagnetocrystallineAnisotropyConstantK1,CoercivityHcExternal,Remanence,MaximumEnergyProduct
 ,,,,External coercive field of the ensemble-mean curve.,Signed external remanence of the ensemble-mean curve.,Maximum energy product of the ensemble-mean curve.

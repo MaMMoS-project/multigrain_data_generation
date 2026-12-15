@@ -36,7 +36,7 @@ The selection uses the maximum ensemble polarization relative to saturation, $r_
 
 - **Rerun candidates** · [bsw_rj_below_0p95_sample_ids.csv](intrinsic_parmater_samples/bsw_rj_below_0p95_sample_ids.csv)
 
-  Lists all 2,433 material points with $r_J<0.95$, including the 55 with missing original summaries. It records the original polarization ratio, diagnostic group, and analysis status for each ID. These IDs identify the masked rows in the curated export and the replaced results in the fused export.
+  Lists all 2,433 material points with $r_J<0.95$, including the 55 with missing original summaries. It records the original polarization ratio, diagnostic group, and analysis status for each ID. The curated export masks these rows. To extract just the fixed ±5 T results, keep the rows in the fused export whose `sample_id` appears in this list.
 
 - **Fixed-field pilot** · [bsw_rj_below_0p95_pilot56.csv](intrinsic_parmater_samples/bsw_rj_below_0p95_pilot56.csv)
 
@@ -61,6 +61,8 @@ The runner starts from uniform magnetization along $+z$ and applies the field al
 The analysis treats the first two columns of `isotrop.mh` as applied field $\mu_0 H_{\mathrm{ext}}$ and parallel polarization $J_\parallel$, both in tesla. It averages duplicate field entries and linearly interpolates the structure curves onto the overlapping portion of the first structure's field grid. It computes the scalar results from the mean curve. In `ensemble_curve.csv`, `B_ext_T` is the applied field in tesla and `J_std_T` is the population standard deviation of polarization across structures at that field.
 
 ## Structures and scripts
+
+The reference meshes and the scripts for simulation, analysis, and export live in [evaluate_materials/](evaluate_materials/).
 
 ### Reference structures and input preparation
 
@@ -87,7 +89,7 @@ The analysis treats the first two columns of `isotrop.mh` as applied field $\mu_
 
 - **Slurm jobs** · [slurm/](evaluate_materials/slurm/)
 
-  Each GPU task processes the fixed structures for one material point sequentially on the MPSD cluster.
+  These scripts are the reference entry points for the production simulations. Each GPU task processes the fixed structures for one material point sequentially on the MPSD cluster and writes the outputs used for aggregation and fusion.
 
   - [submit_bsw_array_mpsd.sh](evaluate_materials/slurm/submit_bsw_array_mpsd.sh) submits the anisotropy-scaled array using [run_bsw_array_mpsd.slurm](evaluate_materials/slurm/run_bsw_array_mpsd.slurm).
   - [run_bsw_soft_magnets_fixed5T_array_mpsd.slurm](evaluate_materials/slurm/run_bsw_soft_magnets_fixed5T_array_mpsd.slurm) runs the fixed ±5 T protocol.
@@ -149,7 +151,12 @@ Expect 12,012 manifest rows, a matching committed manifest, and 50 selected IDs 
 
 The selector ranks IDs by a seeded SHA-256 digest. The manifest records the exchange length $\sqrt{2A/(\mu_0M_s^2)}$ and the anisotropy length $\sqrt{A/K_1}$. All points pass the 1 nm diagnostic, and 3,194 pass the default 2 nm diagnostic. `--policy mesh-scale` restricts the selection to points that pass the second flag. Establish mesh convergence on representative material points before using the flag as a production criterion.
 
-With NumPy installed, run the workflow unit tests with `python3 -m unittest discover -s tests -v`. The repository's [Pixi configuration](pixi.toml) targets macOS ARM64 and Linux x86-64. Its locked install currently fails because [the lockfile](pixi.lock) still points to a sibling solver checkout and the Git revision in `pixi.toml` is unresolved. The input check above uses a standalone Python interpreter.
+The [Pixi configuration](pixi.toml) targets macOS ARM64 and Linux x86-64. The [lockfile](pixi.lock) was generated with Pixi 0.84.2. Install the locked dependencies and run the workflow unit tests from the repository root.
+
+```bash
+pixi install --locked
+pixi run --locked python -m unittest discover -s tests -v
+```
 
 ### Run the anisotropy-scaled pilot on Slurm
 
@@ -214,4 +221,4 @@ Rebuilding the fused export also requires the fixed-field summaries. Join by `sa
 
 Archive the workflow and solver commits and lockfiles, the exact selection and mesh files, GPU and driver versions, and the raw curves with any new campaign. Repeat a representative subset to check field coverage, mesh convergence, and agreement of the scalar results within stated numerical tolerances.
 
-Cite this repository at the commit used for the multigrain export and the pinned BSW source above when reusing the inputs. The repository includes an [MIT license](LICENSE).
+Cite the [multigrain data snapshot at 40d1cb0](https://github.com/MaMMoS-project/multigrain_data_generation/tree/40d1cb0efdfbd0cbaeef32b448cf7ebbbea4eebe) when reusing these tables and the pinned BSW source above when reusing the intrinsic inputs. The repository includes an [MIT license](LICENSE).
