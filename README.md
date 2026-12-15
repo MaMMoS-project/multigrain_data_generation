@@ -4,23 +4,47 @@ This repository contains the inputs, workflow, and scalar results of micromagnet
 
 ## Data files
 
-Start with the **fused export** for a complete table of scalar results. It combines two field protocols. Use `sample_id` to join the exports and identify the points rerun at fixed field.
+### Multigrain results
 
-| File | Rows | Contents |
-| --- | ---: | --- |
-| [Fused export](multigrain_cube_80nm_8grains_h2_fused_original_fixed5T.csv) | 12,012 | 9,579 unchanged rows from the original sweep and 2,433 rows with results from the fixed ±5 T rerun. All three result columns are populated. |
-| [Original export](multigrain_cube_80nm_8grains_h2.csv) | 12,012 | Results from the anisotropy-scaled sweep. 11,957 rows have all three results and 55 have blank results. |
-| [Curated export](curated_0.95_multigrain_cube_80nm_8grains_h2.csv) | 12,012 | All intrinsic inputs, with `Hc`, `Mr`, and `BHmax` masked for the 2,433 points below the polarization threshold. |
-| [BSW source](intrinsic_parmater_samples/single_grain_cube_50nm_aligned.csv) | 12,012 | Single-grain simulations of a 50 nm cube with the field and easy axis aligned. The multigrain workflow uses `Ms`, `A`, and `K1` from this file. `D`, `Hc`, `Mr`, and `BHmax` describe the single-grain simulations. |
-| [Intrinsic manifest](intrinsic_parmater_samples/bsw_intrinsic_manifest.csv) | 12,012 | Solver inputs in SI units, characteristic lengths, mesh-scale flags, and the mapping to the source rows. |
-| [Fixed-field rerun candidates](intrinsic_parmater_samples/bsw_rj_below_0p95_sample_ids.csv) | 2,433 | IDs rerun at fixed field, with the original polarization ratios, diagnostic groups, and analysis status. |
-| [Fixed-field pilot](intrinsic_parmater_samples/bsw_rj_below_0p95_pilot56.csv) | 56 | Four groups of 14 candidates sampled at evenly spaced ranks of the original polarization ratio within each group. The groups cover missing summaries, negative external remanence, negative internal remanence only, and the remaining points below the threshold. |
+Each export contains the same 12,012 material points. Join rows across files using `sample_id`.
 
-The threshold uses $r_J=\max_B J_{\mathrm{mean}}(B)/J_s$ on the original descending branch. The candidate list identifies the rows with $r_J<0.95$, including the 55 rows with missing summaries. The fused export uses the rerun values for these same IDs. Evaluating $r_J$ after the rerun requires the rerun curves.
+- **Fused export** · [multigrain_cube_80nm_8grains_h2_fused_original_fixed5T.csv](multigrain_cube_80nm_8grains_h2_fused_original_fixed5T.csv)
 
-The multigrain exports are MaMMoS CSV v3 files. Use `mammos_entity.from_csv(...)` or skip the eight metadata lines before the header with a generic CSV reader. Blank result fields represent missing or masked values. The BSW source uses MaMMoS CSV v2. The manifest and the two selection tables are plain CSVs with a header on the first line.
+  Start here for a complete table of scalar results. It combines 9,579 unchanged rows from the original sweep with results from the fixed ±5 T rerun for the other 2,433 material points.
 
-The BSW source matches the file at the [pinned upstream revision](https://github.com/MaMMoS-project/BSW_data_generation/blob/bca62a9d4dcc38cb5915fae47468e5f7204a54c7/single_grain_cube_50nm_aligned.csv). `source_index` is the one-based data-row index in that file and forms the corresponding `bsw_000001`-style `sample_id`. Preserve the source row order when rebuilding the manifest. `source_filepath` records the upstream YAML path for that row.
+- **Original export** · [multigrain_cube_80nm_8grains_h2.csv](multigrain_cube_80nm_8grains_h2.csv)
+
+  Results from the anisotropy-scaled sweep. The export contains all three results for 11,957 points and blank result fields for 55 points.
+
+- **Curated export** · [curated_0.95_multigrain_cube_80nm_8grains_h2.csv](curated_0.95_multigrain_cube_80nm_8grains_h2.csv)
+
+  Keeps every intrinsic input and masks `Hc`, `Mr`, and `BHmax` for the 2,433 points below the polarization threshold.
+
+### Source data and simulation inputs
+
+- **BSW source** · [single_grain_cube_50nm_aligned.csv](intrinsic_parmater_samples/single_grain_cube_50nm_aligned.csv)
+
+  Contains 12,012 simulations of a 50 nm single-grain cube with the field and easy axis aligned. The multigrain workflow takes `Ms`, `A`, and `K1` from this file. The `D`, `Hc`, `Mr`, and `BHmax` columns describe the single-grain simulations. The checked-in file matches the [pinned BSW source](https://github.com/MaMMoS-project/BSW_data_generation/blob/bca62a9d4dcc38cb5915fae47468e5f7204a54c7/single_grain_cube_50nm_aligned.csv).
+
+- **Intrinsic manifest** · [bsw_intrinsic_manifest.csv](intrinsic_parmater_samples/bsw_intrinsic_manifest.csv)
+
+  Contains 12,012 sets of solver inputs in SI units, characteristic lengths, and mesh-scale flags. The one-based `source_index` forms the `bsw_000001`-style `sample_id`. Preserve the source row order when rebuilding the manifest. `source_filepath` records the upstream YAML path for each row.
+
+### Fixed-field rerun selections
+
+The selection uses the maximum ensemble polarization relative to saturation, $r_J=\max_B J_{\mathrm{mean}}(B)/J_s$, on the original descending branch. Evaluating $r_J$ after the rerun requires the rerun curves.
+
+- **Rerun candidates** · [bsw_rj_below_0p95_sample_ids.csv](intrinsic_parmater_samples/bsw_rj_below_0p95_sample_ids.csv)
+
+  Lists all 2,433 material points with $r_J<0.95$, including the 55 with missing original summaries. It records the original polarization ratio, diagnostic group, and analysis status for each ID. These IDs identify the masked rows in the curated export and the replaced results in the fused export.
+
+- **Fixed-field pilot** · [bsw_rj_below_0p95_pilot56.csv](intrinsic_parmater_samples/bsw_rj_below_0p95_pilot56.csv)
+
+  Selects 56 points across four diagnostic groups of 14, with evenly spaced ranks by original polarization ratio within each group. The groups cover missing summaries, negative external remanence, negative internal remanence only, and the remaining points below the threshold.
+
+### CSV formats
+
+The multigrain exports use MaMMoS CSV v3. Use `mammos_entity.from_csv(...)` or skip the eight metadata lines before the header with a generic CSV reader. Blank result fields represent missing or masked values. The BSW source uses MaMMoS CSV v2. The manifest and the two selection files are plain CSVs with the header on the first line.
 
 ## Model and quantities
 
