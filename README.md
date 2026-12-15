@@ -62,20 +62,69 @@ The analysis treats the first two columns of `isotrop.mh` as applied field $\mu_
 
 ## Structures and scripts
 
-| File or directory | Purpose |
-| --- | --- |
-| [Fixed H2 structures](evaluate_materials/base_structures_h2/) | Each `structure_01` through `structure_10` contains `isotrop.npz` with mesh nodes (`knt`) and element data (`ijk`). The `isotrop.krn` file contains the fixed grain easy axes and template material values. The runner keeps the orientations and replaces `K1`, `Js`, and `A` for the selected material point. |
-| [Structure generator](evaluate_materials/generate_structures.py) | Uses Tommos and Neper to generate meshes and easy axes. Its default geometry IDs are 124–133, and its easy-axis seeds are 1001–1010 with a tolerance of 0.05. It writes into the directory that holds the tracked structures. |
-| [Intrinsic sample scripts](intrinsic_parmater_samples/) | Build the manifest, generate reproducible selections, plot the input-parameter histograms, and derive the fixed-field rerun selection from the original curves and quality audit. |
-| [Material-point runner](evaluate_materials/run_bsw_material_point.py) and [analyzer](evaluate_materials/analyze_bsw_material_point.py) | Prepare and run one ensemble, then calculate its mean curve and scalar properties. |
-| [Slurm scripts](evaluate_materials/slurm/) | Submit one material point per GPU task on the MPSD cluster. The task runs the fixed structures sequentially. |
-| [Summary aggregator](evaluate_materials/aggregate_bsw_summaries.py) and [MaMMoS exporter](evaluate_materials/export_multigrain_mammos_summary.py) | Collect per-point summaries in selection order or write a compact MaMMoS CSV in manifest order. |
-| [Dataset notebook](view_data.ipynb) and [hysteresis notebook](view_hysteresis.ipynb) | Explore the result tables and inspect individual curves. The notebooks use `numpy`, `matplotlib`, and, for the dataset notebook, `mammos-entity`. |
-| [Corridor study](evaluate_materials/K1MsAx_space/) and [earlier evaluation driver](evaluate_materials/evaluate_properties.py) | Explore a separate $K_1$–$J_s$ parameter corridor and run the earlier evaluation workflow. The BSW campaign uses the material-point runner above. |
+### Reference structures and input preparation
 
-The committed mesh and orientation files are the reference inputs. Their [metadata](evaluate_materials/base_structures_h2/metadata.txt) records the cube extent and number of grains. Rebuilding the exact meshes also requires the Tommos and Neper versions and the H2 meshing settings used to produce them.
+- **Fixed H2 structures** · [base_structures_h2/](evaluate_materials/base_structures_h2/)
 
-Run the notebooks from the repository root. The curve viewer and the polarization-audit cells look for original run files under `outputs/bsw_full12012_h2_tom/`. The audit cells also read sample ID lists under `analyse/full_campaign_quality/`. Both directories are local campaign outputs. The result-table cells read the committed CSVs.
+  Each of the ten reference structures contains a mesh and a grain template. In [structure_01/](evaluate_materials/base_structures_h2/structure_01/), [isotrop.npz](evaluate_materials/base_structures_h2/structure_01/isotrop.npz) holds the mesh nodes (`knt`) and element data (`ijk`), and [isotrop.krn](evaluate_materials/base_structures_h2/structure_01/isotrop.krn) holds the fixed easy axes and template material values. The runner keeps the orientations and replaces `K1`, `Js`, and `A` for each material point. The cube extent and number of grains are recorded in [metadata.txt](evaluate_materials/base_structures_h2/metadata.txt).
+
+- **Structure generator** · [generate_structures.py](evaluate_materials/generate_structures.py)
+
+  Generates meshes and easy axes with Tommos and Neper and writes them into the tracked structure directory. The defaults use geometry IDs 124–133 and easy-axis seeds 1001–1010 with a tolerance of 0.05. Rebuilding the exact reference meshes also requires the Tommos and Neper versions and the H2 meshing settings used for the campaign.
+
+- **Intrinsic sample scripts** · [intrinsic_parmater_samples/](intrinsic_parmater_samples/)
+
+  - [prepare_bsw_manifest.py](intrinsic_parmater_samples/prepare_bsw_manifest.py) converts the BSW source table into solver inputs.
+  - [select_bsw_samples.py](intrinsic_parmater_samples/select_bsw_samples.py) selects a reproducible subset from the manifest.
+  - [prepare_soft_magnet_rerun_selection.py](intrinsic_parmater_samples/prepare_soft_magnet_rerun_selection.py) rebuilds the rerun selection from the curated export, manifest, original curves, and quality audit.
+  - [plot_intrinsic_parameter_histograms.py](intrinsic_parmater_samples/plot_intrinsic_parameter_histograms.py) plots the distributions of the intrinsic parameters.
+
+### Simulation and export
+
+- **Material-point runner** · [run_bsw_material_point.py](evaluate_materials/run_bsw_material_point.py)
+
+  Prepares the inputs for one material point and runs its ensemble of fixed structures.
+
+- **Slurm jobs** · [slurm/](evaluate_materials/slurm/)
+
+  Each GPU task processes the fixed structures for one material point sequentially on the MPSD cluster.
+
+  - [submit_bsw_array_mpsd.sh](evaluate_materials/slurm/submit_bsw_array_mpsd.sh) submits the anisotropy-scaled array using [run_bsw_array_mpsd.slurm](evaluate_materials/slurm/run_bsw_array_mpsd.slurm).
+  - [run_bsw_soft_magnets_fixed5T_array_mpsd.slurm](evaluate_materials/slurm/run_bsw_soft_magnets_fixed5T_array_mpsd.slurm) runs the fixed ±5 T protocol.
+
+- **Curve analysis** · [analyze_bsw_material_point.py](evaluate_materials/analyze_bsw_material_point.py)
+
+  Calculates the mean curve, the spread across structures, and the scalar properties for one material point.
+
+- **Campaign summary** · [aggregate_bsw_summaries.py](evaluate_materials/aggregate_bsw_summaries.py)
+
+  Collects the per-point summary rows in selection order.
+
+- **MaMMoS export** · [export_multigrain_mammos_summary.py](evaluate_materials/export_multigrain_mammos_summary.py)
+
+  Writes a compact MaMMoS CSV in manifest order.
+
+### Notebooks
+
+- **Dataset viewer** · [view_data.ipynb](view_data.ipynb)
+
+  Explores the committed result tables. The polarization-audit cells also read the original run files and the sample ID lists under `analyse/full_campaign_quality/`.
+
+- **Hysteresis viewer** · [view_hysteresis.ipynb](view_hysteresis.ipynb)
+
+  Reads the individual structure curves and plots the ensemble for a selected material point.
+
+Run the notebooks from the repository root with `numpy` and `matplotlib`. The dataset viewer also uses `mammos-entity`. Both notebooks look for original run files under `outputs/bsw_full12012_h2_tom/`.
+
+### Earlier evaluation workflow
+
+- **Parameter corridor** · [K1MsAx_space/](evaluate_materials/K1MsAx_space/)
+
+  Contains the sampled points and plotting script for the separate $K_1$–$J_s$ corridor study.
+
+- **Evaluation driver** · [evaluate_properties.py](evaluate_materials/evaluate_properties.py)
+
+  Runs the earlier evaluation and analysis for a material point. The BSW campaign uses the material-point runner described above.
 
 ## Reproduce the workflow
 
