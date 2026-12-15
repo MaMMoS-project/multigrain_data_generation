@@ -169,20 +169,7 @@ Run the notebooks from the repository root with `numpy` and `matplotlib`. The da
 mkdir multigrain_reproduction
 cd multigrain_reproduction
 git clone https://github.com/MaMMoS-project/multigrain_data_generation.git
-```
-
-### Clone the `tommos` version used for the data production
-
-```bash
-git clone --no-checkout https://github.com/MaMMoS-project/tommos.git
-git -C tommos checkout --detach ef4c0cef6e2aac2a26bad53624290bc32654f153
-```
-
-### Install `tommos` for cuda
-
-```bash
-cd tommos
-pixi install -e cuda
+cd multigrain_data_generation
 ```
 
 ### Check the inputs locally
@@ -213,64 +200,24 @@ pixi install --locked
 pixi run --locked python -m unittest discover -s tests -v
 ```
 
-### Prepare Tommos on MPSD
+### Install the CUDA environment on MPSD
 
-The Slurm scripts use the `cuda` environment in a separate Tommos checkout. For a fresh setup, clone the solver revision pinned in [pixi.toml](pixi.toml) from the workflow directory on the login node.
-
-```bash
-workflow_repo="$(pwd)"
-export SOLVER_REPO="$(dirname "$workflow_repo")/tommos-ef4c0ce"
-git clone --no-checkout https://github.com/MaMMoS-project/tommos.git "$SOLVER_REPO" &&
-  git -C "$SOLVER_REPO" checkout --detach ef4c0cef6e2aac2a26bad53624290bc32654f153
-```
-
-The pinned solver workspace includes macOS targets in its shared Pixi solve group. Apply this one-time patch in the fresh solver checkout to restrict the solve to Linux x86-64 and Python 3.12 and remove the macOS example tasks.
+Run from the workflow checkout on the MPSD login node. The GPU environment uses the Tommos revision pinned in [pixi.toml](pixi.toml) and the Linux CUDA dependencies recorded in [pixi.lock](pixi.lock).
 
 ```bash
-git -C "$SOLVER_REPO" apply <<'PATCH'
-diff --git a/pyproject.toml b/pyproject.toml
---- a/pyproject.toml
-+++ b/pyproject.toml
-@@ -46,6 +46,9 @@
- [tool.pixi.workspace]
- channels = ["conda-forge"]
--platforms = ["linux-64", "osx-arm64", "osx-64"]
-+platforms = ["linux-64"]
-+
-+[tool.pixi.dependencies]
-+python = "3.12.*"
-
- [tool.pixi.pypi-dependencies]
- tommos = { path = ".", editable = true }
-@@ -57,9 +60,3 @@
--[tool.pixi.target.osx-arm64.tasks]
--sample = { cmd = "cd samples && ./run_cube.sh --cpu-spmv-backend scipy --no-cpp-mkl" }
--
--[tool.pixi.target.osx-64.tasks]
--sample = { cmd = "cd samples && ./run_cube.sh --cpu-spmv-backend scipy --no-cpp-mkl" }
--
- [tool.pixi.feature.test.pypi-dependencies]
- pytest = "*"
-
-PATCH
+CMAKE_BUILD_PARALLEL_LEVEL=2 UV_CONCURRENT_BUILDS=1 \
+  pixi install --locked -e cuda --concurrent-solves 1 --concurrent-downloads 2
 ```
 
 The install and dry run require only a CPU. Use an interactive CPU allocation if the native build needs more resources than the login node provides under the [MPSD HPC guidelines](https://computational-science.mpsd.mpg.de/docs/mpsd-hpc.html#interactive-use-of-hpc-nodes).
 
-```bash
-(
-  cd "$SOLVER_REPO" &&
-  CMAKE_BUILD_PARALLEL_LEVEL=2 UV_CONCURRENT_BUILDS=1 \
-    pixi install -e cuda --concurrent-solves 1 --concurrent-downloads 2 &&
-  pixi run --locked -e cuda python --version
-)
-```
+Use `pixi run --locked -e cuda python` for the input preparation and dry-run commands above.
 
-The first install creates the solver checkout's own `pixi.lock`. Keep it with the campaign metadata. For subsequent installations of the same workspace, use `pixi install --locked -e cuda`. The interpreter at `$SOLVER_REPO/.pixi/envs/cuda/bin/python` can also run the input preparation and dry-run commands above.
+Existing campaigns can set `SOLVER_REPO` explicitly to reuse the previously installed solver environment. The fixed-field script also accepts `PYTHON_BIN` as an override.
 
 ### Run the anisotropy-scaled pilot on Slurm
 
-Submit from the MPSD login node, with `SOLVER_REPO` pointing to the configured Tommos checkout. The job runs `nvidia-smi` and the solver on its allocated GPU node. The scripts request one V100 GPU, four CPUs, and 64 GB of host memory per task. Adapt the partition, wall time, and concurrency to the available allocation.
+Submit from the MPSD login node with the workflow CUDA environment installed. The job runs `nvidia-smi` and the solver on its allocated GPU node. The scripts request one V100 GPU, four CPUs, and 64 GB of host memory per task. Adapt the partition, wall time, and concurrency to the available allocation.
 
 Run the following from the workflow repository root after preparing the local pilot selection on the shared filesystem.
 
@@ -289,7 +236,7 @@ Array task numbers are one-based selection row numbers, excluding the header. Ea
 
 ### Run the fixed-field pilot
 
-Use the same workflow and solver paths. The fixed-field script defaults to the solver's `.pixi/envs/cuda/bin/python` and accepts `PYTHON_BIN` as an override. The following selection contains the 56 pilot IDs. To run all 2,433 candidates, point `SELECTION_FILE` to the full candidate list and submit array ranges that cover its rows within the cluster's limits.
+Use the same workflow CUDA environment. The following selection contains the 56 pilot IDs. To run all 2,433 candidates, point `SELECTION_FILE` to the full candidate list and submit array ranges that cover its rows within the cluster's limits.
 
 ```bash
 WORKFLOW_REPO="$workflow_repo" \

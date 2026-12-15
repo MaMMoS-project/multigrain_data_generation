@@ -20,15 +20,14 @@ set -euo pipefail
 WALLTIME="${WALLTIME:-12:00:00}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 WORKFLOW_REPO="$(cd -- "${SCRIPT_DIR}/../.." && pwd)"
-PROJECT_PARENT="$(dirname -- "${WORKFLOW_REPO}")"
-SOLVER_REPO="${SOLVER_REPO:-${PROJECT_PARENT}/mumag_matrixfree2}"
+SOLVER_REPO="${SOLVER_REPO:-}"
 SLURM_SCRIPT="${SCRIPT_DIR}/run_bsw_array_mpsd.slurm"
 
 if [[ ! -f "${SELECTION_FILE}" ]]; then
     echo "Selection file not found: ${SELECTION_FILE}" >&2
     exit 2
 fi
-if [[ ! -d "${SOLVER_REPO}" ]]; then
+if [[ -n "${SOLVER_REPO}" && ! -d "${SOLVER_REPO}" ]]; then
     echo "Solver repository not found: ${SOLVER_REPO}" >&2
     exit 2
 fi
