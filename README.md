@@ -161,7 +161,23 @@ Run the notebooks from the repository root with `numpy` and `matplotlib`. The da
 
   Runs the earlier evaluation and analysis for a material point. The BSW campaign uses the material-point runner described above.
 
-## Reproduce the workflow
+## Reproduction guide
+
+### Clone the `multigrain_data_generation` repository
+
+```bash
+mkdir multigrain_reproduction
+cd multigrain_reproduction
+git clone https://github.com/MaMMoS-project/multigrain_data_generation.git
+```
+
+### Clone the `tommos` version used for the data production
+
+```bash
+git clone --no-checkout https://github.com/MaMMoS-project/tommos.git
+git -C tommos checkout --detach ef4c0cef6e2aac2a26bad53624290bc32654f153
+```
+
 
 ### Check the inputs locally
 
