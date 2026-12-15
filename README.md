@@ -1,69 +1,144 @@
 # Multigrain data generation
 
-This repository contains the fixed multigrain structures, intrinsic material samples, evaluation workflow, and local
-presentation used to prepare a reproducible `tommos` data-generation campaign.
+This repository contains the inputs, workflow, and scalar results of micromagnetic simulations for an 80 nm cube with eight grains. The workflow uses `tommos` to compute descending hysteresis branches on the same ten fixed microstructures for each of 12,012 sets of intrinsic material parameters. The result tables contain one row per material point, with properties derived from the ensemble-mean curve.
 
-## BSW intrinsic samples
+## Data files
 
-The source dataset is stored at
-`intrinsic_parmater_samples/single_grain_cube_50nm_aligned.csv`. Create a simulation-ready manifest with:
+Start with the **fused export** for a complete table of scalar results. It combines two field protocols. Use `sample_id` to join the exports and identify the points rerun at fixed field.
+
+| File | Rows | Contents |
+| --- | ---: | --- |
+| [Fused export](multigrain_cube_80nm_8grains_h2_fused_original_fixed5T.csv) | 12,012 | 9,579 unchanged rows from the original sweep and 2,433 rows with results from the fixed ±5 T rerun. All three result columns are populated. |
+| [Original export](multigrain_cube_80nm_8grains_h2.csv) | 12,012 | Results from the anisotropy-scaled sweep. 11,957 rows have all three results and 55 have blank results. |
+| [Curated export](curated_0.95_multigrain_cube_80nm_8grains_h2.csv) | 12,012 | All intrinsic inputs, with `Hc`, `Mr`, and `BHmax` masked for the 2,433 points below the polarization threshold. |
+| [BSW source](intrinsic_parmater_samples/single_grain_cube_50nm_aligned.csv) | 12,012 | Single-grain simulations of a 50 nm cube with the field and easy axis aligned. The multigrain workflow uses `Ms`, `A`, and `K1` from this file. `D`, `Hc`, `Mr`, and `BHmax` describe the single-grain simulations. |
+| [Intrinsic manifest](intrinsic_parmater_samples/bsw_intrinsic_manifest.csv) | 12,012 | Solver inputs in SI units, characteristic lengths, mesh-scale flags, and the mapping to the source rows. |
+| [Fixed-field rerun candidates](intrinsic_parmater_samples/bsw_rj_below_0p95_sample_ids.csv) | 2,433 | IDs rerun at fixed field, with the original polarization ratios, diagnostic groups, and analysis status. |
+| [Fixed-field pilot](intrinsic_parmater_samples/bsw_rj_below_0p95_pilot56.csv) | 56 | Four groups of 14 candidates sampled at evenly spaced ranks of the original polarization ratio within each group. The groups cover missing summaries, negative external remanence, negative internal remanence only, and the remaining points below the threshold. |
+
+The threshold uses $r_J=\max_B J_{\mathrm{mean}}(B)/J_s$ on the original descending branch. The candidate list identifies the rows with $r_J<0.95$, including the 55 rows with missing summaries. The fused export uses the rerun values for these same IDs. Evaluating $r_J$ after the rerun requires the rerun curves.
+
+The multigrain exports are MaMMoS CSV v3 files. Use `mammos_entity.from_csv(...)` or skip the eight metadata lines before the header with a generic CSV reader. Blank result fields represent missing or masked values. The BSW source uses MaMMoS CSV v2. The manifest and the two selection tables are plain CSVs with a header on the first line.
+
+The BSW source matches the file at the [pinned upstream revision](https://github.com/MaMMoS-project/BSW_data_generation/blob/bca62a9d4dcc38cb5915fae47468e5f7204a54c7/single_grain_cube_50nm_aligned.csv). `source_index` is the one-based data-row index in that file and forms the corresponding `bsw_000001`-style `sample_id`. Preserve the source row order when rebuilding the manifest. `source_filepath` records the upstream YAML path for that row.
+
+## Model and quantities
+
+| Quantity | Unit | Definition |
+| --- | --- | --- |
+| `Ms`, `A`, `K1` | A/m, J/m, J/m³ | Saturation magnetization, exchange stiffness, and uniaxial anisotropy constant. Each material point uses the same values across its eight grains. |
+| `Js_T` | T | Saturation polarization $J_s=\mu_0 M_s$. |
+| `Hc` | A/m | Magnitude of the external coercive field at zero mean polarization. |
+| `Mr` | A/m | Signed remanent magnetization at zero applied field. |
+| `BHmax` | J/m³ | Maximum of $-HB$ on the second-quadrant, piecewise-linear internal $B(H)$ curve. The analysis applies the scalar correction $H_{\mathrm{int}}=H_{\mathrm{ext}}-J_\parallel/(3\mu_0)$. |
+
+The runner starts from uniform magnetization along $+z$ and applies the field along `[0, 0.01745, 0.99984]`. The original protocol spans $+1.5$ to $-1.5$ times the anisotropy-field scale $\mu_0 H_K=2K_1/M_s$ in 400 intervals. The fixed-field protocol goes from $+5$ to $-5$ T in steps of $-0.005$ T, giving 2,001 field points. The runner records the sweep and writes its minimizer settings to `isotrop.p2`.
+
+The analysis treats the first two columns of `isotrop.mh` as applied field $\mu_0 H_{\mathrm{ext}}$ and parallel polarization $J_\parallel$, both in tesla. It averages duplicate field entries and linearly interpolates the structure curves onto the overlapping portion of the first structure's field grid. It computes the scalar results from the mean curve. In `ensemble_curve.csv`, `B_ext_T` is the applied field in tesla and `J_std_T` is the population standard deviation of polarization across structures at that field.
+
+## Structures and scripts
+
+| File or directory | Purpose |
+| --- | --- |
+| [Fixed H2 structures](evaluate_materials/base_structures_h2/) | Each `structure_01` through `structure_10` contains `isotrop.npz` with mesh nodes (`knt`) and element data (`ijk`). The `isotrop.krn` file contains the fixed grain easy axes and template material values. The runner keeps the orientations and replaces `K1`, `Js`, and `A` for the selected material point. |
+| [Structure generator](evaluate_materials/generate_structures.py) | Uses Tommos and Neper to generate meshes and easy axes. Its default geometry IDs are 124–133, and its easy-axis seeds are 1001–1010 with a tolerance of 0.05. It writes into the directory that holds the tracked structures. |
+| [Intrinsic sample scripts](intrinsic_parmater_samples/) | Build the manifest, generate reproducible selections, plot the input-parameter histograms, and derive the fixed-field rerun selection from the original curves and quality audit. |
+| [Material-point runner](evaluate_materials/run_bsw_material_point.py) and [analyzer](evaluate_materials/analyze_bsw_material_point.py) | Prepare and run one ensemble, then calculate its mean curve and scalar properties. |
+| [Slurm scripts](evaluate_materials/slurm/) | Submit one material point per GPU task on the MPSD cluster. The task runs the fixed structures sequentially. |
+| [Summary aggregator](evaluate_materials/aggregate_bsw_summaries.py) and [MaMMoS exporter](evaluate_materials/export_multigrain_mammos_summary.py) | Collect per-point summaries in selection order or write a compact MaMMoS CSV in manifest order. |
+| [Dataset notebook](view_data.ipynb) and [hysteresis notebook](view_hysteresis.ipynb) | Explore the result tables and inspect individual curves. The notebooks use `numpy`, `matplotlib`, and, for the dataset notebook, `mammos-entity`. |
+| [Corridor study](evaluate_materials/K1MsAx_space/) and [earlier evaluation driver](evaluate_materials/evaluate_properties.py) | Explore a separate $K_1$–$J_s$ parameter corridor and run the earlier evaluation workflow. The BSW campaign uses the material-point runner above. |
+
+The committed mesh and orientation files are the reference inputs. Their [metadata](evaluate_materials/base_structures_h2/metadata.txt) records the cube extent and number of grains. Rebuilding the exact meshes also requires the Tommos and Neper versions and the H2 meshing settings used to produce them.
+
+Run the notebooks from the repository root. The curve viewer and the polarization-audit cells look for original run files under `outputs/bsw_full12012_h2_tom/`. The audit cells also read sample ID lists under `analyse/full_campaign_quality/`. Both directories are local campaign outputs. The result-table cells read the committed CSVs.
+
+## Reproduce the workflow
+
+### Check the inputs locally
+
+From the repository root, use Python 3.12 and its standard library to rebuild the manifest and prepare one structure. The dry run writes the solver inputs and metadata without launching the solver.
 
 ```bash
-python intrinsic_parmater_samples/prepare_bsw_manifest.py
+pilot_dir="runs/pilot50"
+python3 intrinsic_parmater_samples/prepare_bsw_manifest.py \
+  --output "$pilot_dir/manifest.csv"
+cmp intrinsic_parmater_samples/bsw_intrinsic_manifest.csv "$pilot_dir/manifest.csv"
+python3 intrinsic_parmater_samples/select_bsw_samples.py \
+  --manifest "$pilot_dir/manifest.csv" --count 50 --policy all \
+  --seed multigrain-bsw-v1 --output "$pilot_dir/bsw_selection.csv"
+python3 evaluate_materials/run_bsw_material_point.py \
+  --sample-id bsw_008116 --manifest "$pilot_dir/manifest.csv" \
+  --max-structures 1 --dry-run --output-root "$pilot_dir/dry-run"
 ```
 
-The generated `bsw_intrinsic_manifest.csv` contains stable sample IDs, the original `Ms`, `A`, and `K1` values,
-`Js = mu0 * Ms`, exchange and anisotropy length scales, and resolution annotations. The manifest retains every valid
-intrinsic triplet. In particular, the mesh-scale annotation is diagnostic and does not select or reject samples.
+Expect 12,012 manifest rows, a matching committed manifest, and 50 selected IDs starting with `bsw_008116`. The dry run produces `isotrop.npz` as a mesh link, `isotrop.krn`, and `isotrop.p2` under `runs/pilot50/dry-run/bsw_008116/structure_01/`.
 
-The production sample-selection rule must be chosen only after validating the multigrain mesh resolution.
+The selector ranks IDs by a seeded SHA-256 digest. The manifest records the exchange length $\sqrt{2A/(\mu_0M_s^2)}$ and the anisotropy length $\sqrt{A/K_1}$. All points pass the 1 nm diagnostic, and 3,194 pass the default 2 nm diagnostic. `--policy mesh-scale` restricts the selection to points that pass the second flag. Establish mesh convergence on representative material points before using the flag as a production criterion.
 
-## Production workflow
+With NumPy installed, run the workflow unit tests with `python3 -m unittest discover -s tests -v`. The repository's [Pixi configuration](pixi.toml) targets macOS ARM64 and Linux x86-64. Its locked install currently fails because [the lockfile](pixi.lock) still points to a sibling solver checkout and the Git revision in `pixi.toml` is unresolved. The input check above uses a standalone Python interpreter.
 
-The production path is deliberately separate from the copied legacy scripts:
+### Run the anisotropy-scaled pilot on Slurm
 
-1. Create the complete manifest as shown above.
-2. Create an explicit deterministic selection. For example, a 50-point pilot drawn from all valid BSW intrinsic
-   triplets is prepared with:
+Use a Linux GPU node with Slurm, `nvidia-smi`, and a compatible [Tommos checkout](https://github.com/MaMMoS-project/tommos) with its own Pixi `cuda` environment installed. Set `SOLVER_REPO` to that checkout on the cluster. The MPSD scripts request one V100 GPU, four CPUs, and 64 GB of host memory per task. Adapt the partition, wall time, and concurrency to the available allocation.
 
-   ```bash
-   python intrinsic_parmater_samples/select_bsw_samples.py --count 50 --policy all
-   ```
+Run the following from the workflow repository root after preparing the local pilot selection on the shared filesystem.
 
-   Use `--policy mesh-scale` only when the stricter manifest resolution flag is scientifically intended. The selected
-   rows are ranked by a seeded SHA-256 digest, making the subset reproducible across machines.
-3. From the `mumag_matrixfree2` solver checkout on the MPSD HPC, submit an explicit Slurm array. Assuming the solver
-   and workflow repositories are siblings:
+```bash
+workflow_repo="$(pwd)"
+export SOLVER_REPO="/path/to/tommos"
+pilot_dir="$workflow_repo/runs/pilot50"
 
-   ```bash
-   SELECTION_FILE="$PWD/../multigrain_data_generation/intrinsic_parmater_samples/bsw_selection.csv" \
-     sbatch --array=1-50%4 \
-     "$PWD/../multigrain_data_generation/evaluate_materials/slurm/run_bsw_array_mpsd.slurm"
-   ```
+ARRAY_SPEC='1-50%2' \
+  SELECTION_FILE="$pilot_dir/bsw_selection.csv" \
+  RUNS_ROOT="$pilot_dir/scaled" \
+  LOG_DIR="$pilot_dir/logs" \
+  ./evaluate_materials/slurm/submit_bsw_array_mpsd.sh
+```
 
-   Each array task uses one GPU and runs all fixed structures sequentially for one material point. The concurrency cap
-   in the example is four and must be adapted to the available allocation and cluster policy.
-4. After every array task has finished, aggregate the isolated material-point summaries:
+Array task numbers are one-based selection row numbers, excluding the header. Each task reads the ID from the first column and loads its material parameters from the committed manifest. Use a fresh `RUNS_ROOT` for each change of field protocol, solver, or mesh. The batch scripts pass `--resume`, which treats an existing `isotrop.mh` as sufficient to reuse the structure result.
 
-   ```bash
-   pixi run -e cuda python \
-     ../multigrain_data_generation/evaluate_materials/aggregate_bsw_summaries.py \
-     --runs-root ../multigrain_runs/bsw_selection \
-     --selection ../multigrain_data_generation/intrinsic_parmater_samples/bsw_selection.csv \
-     --output ../multigrain_runs/bsw_selection_summary.csv
-   ```
+### Run the fixed-field pilot
 
-The material-point runner disables VTU snapshots and the analyzer writes no plots. Per-structure MH curves, the
-ensemble mean and standard deviation, scalar properties, solver provenance, timings, and GPU samples remain available.
+Use the same workflow and solver paths. The fixed-field script defaults to the solver's `.pixi/envs/cuda/bin/python` and accepts `PYTHON_BIN` as an override. The following selection contains the 56 pilot IDs. To run all 2,433 candidates, point `SELECTION_FILE` to the full candidate list and submit array ranges that cover its rows within the cluster's limits.
 
-## Scientific validation gates
+```bash
+WORKFLOW_REPO="$workflow_repo" \
+  SELECTION_FILE="$workflow_repo/intrinsic_parmater_samples/bsw_rj_below_0p95_pilot56.csv" \
+  RUNS_ROOT="$pilot_dir/fixed5T" \
+  sbatch --array=1-56%2 evaluate_materials/slurm/run_bsw_soft_magnets_fixed5T_array_mpsd.slurm
+```
 
-The current production runner makes two inherited workflow conventions explicit but configurable:
+### Read and aggregate outputs
 
-- Without explicit field arguments, the descending sweep spans `+1.5` to `-1.5` times the anisotropy field using 400
-  intervals.
-- Internal-field properties use an effective demagnetization factor of `1/3`. `BHmax` is the maximum `-H*B` value on
-  the second-quadrant, piecewise-linear internal `B(H)` curve.
+Each completed task writes the following under `RUNS_ROOT/<sample_id>/`.
 
-These conventions and the mesh-resolution policy must be validated on representative material points before creating
-the final 10,000-point selection or submitting a large production array.
+| Output | Contents |
+| --- | --- |
+| `structure_*/hyst_isotrop/isotrop.mh` | Descending field and polarization history for each structure. The batch runner disables VTU snapshots. |
+| `ensemble_curve.csv` | Applied field, ensemble-mean polarization, standard deviation, and number of structures at each point. |
+| `summary.csv` | One row with the intrinsic parameters, external and internal scalar properties, and run identifiers. |
+| `run_metadata.json` and `analysis_metadata.json` | Run and analysis inputs, field sweep, structure list, commit identifiers when available, and analysis conventions. |
+| `gpu_samples.csv`, `*_time.txt`, and `structure_*/solver.log` | GPU monitoring, timing, and per-structure solver logs. |
+
+After all tasks in the anisotropy-scaled pilot have finished, collect the summaries in selection order.
+
+```bash
+python3 evaluate_materials/aggregate_bsw_summaries.py \
+  --runs-root "$pilot_dir/scaled" --selection "$pilot_dir/bsw_selection.csv" \
+  --output "$pilot_dir/scaled_summary.csv"
+```
+
+Check the exit status and the accompanying `scaled_summary_missing.txt`. An incomplete run may leave a partial CSV even when the command exits with an error.
+
+For a MaMMoS v3 export, run [the exporter](evaluate_materials/export_multigrain_mammos_summary.py) with `numpy` and `mammos-entity` installed. Set `--runs-root` to the per-point run directory, `--output` to the destination CSV, and `--manifest` to the full intrinsic manifest or a pilot selection that contains the intrinsic columns. The exporter reads `summary.csv` for each ID and leaves result fields blank where a summary is missing.
+
+## Campaign provenance
+
+The candidate list identifies the curated mask and the rows replaced in the fused export. Recalculating that mask from the simulation output requires the original `ensemble_curve.csv` file or all ten `isotrop.mh` files per material point. The [rerun selection script](intrinsic_parmater_samples/prepare_soft_magnet_rerun_selection.py) reads the curated table, the manifest, the original curves, and `full_campaign_material_point_audit.csv` to rebuild the diagnostic groups and the pilot. The run files and audit are campaign outputs stored outside the tracked files.
+
+Rebuilding the fused export also requires the fixed-field summaries. Join by `sample_id`, keep the original result triplet for IDs outside the rerun list, and use the fixed-field triplet for the listed IDs.
+
+Archive the workflow and solver commits and lockfiles, the exact selection and mesh files, GPU and driver versions, and the raw curves with any new campaign. Repeat a representative subset to check field coverage, mesh convergence, and agreement of the scalar results within stated numerical tolerances.
+
+Cite this repository at the commit used for the multigrain export and the pinned BSW source above when reusing the inputs. The repository includes an [MIT license](LICENSE).
