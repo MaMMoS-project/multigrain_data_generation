@@ -34,10 +34,22 @@ git clone https://github.com/MaMMoS-project/tommos.git
 git -C tommos checkout --detach ef4c0cef6e2aac2a26bad53624290bc32654f153
 ```
 
+### Clone `multigrain_data_generation`
+
+```bash
+git clone https://github.com/MaMMoS-project/multigrain_data_generation.git
+```
+
+### copy the historic `pixi.lock` file
+
+```
+cd tommos
+cp ../multigrain_data_generation/tommos_historic_pixi/pixi.lock .
+```
+
 ### Install `tommos` for cuda
 
 ```bash
-cd tommos
 pixi install -e cuda
 ```
 
