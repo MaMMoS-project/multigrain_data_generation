@@ -40,7 +40,24 @@ git -C tommos checkout --detach ef4c0cef6e2aac2a26bad53624290bc32654f153
 git clone https://github.com/MaMMoS-project/multigrain_data_generation.git
 ```
 
-### copy the historic `pixi.lock` file
+At this point your directory structure should look as follows: 
+
+```plain text
+multigrain_data_production/
+├── multigrain_data_generation/
+│   ├── evaluate_materials/
+│   ├── intrinsic_parmater_samples/
+│   ├── tommos_historic_pixi/
+│   │   ├── pixi.lock
+│   │   └── pyproject.toml
+│   ├── pixi.lock
+│   └── pixi.toml
+└── tommos/
+    ├── src/
+    └── pyproject.toml
+```
+
+### Copy the historic `pixi.lock` file from `multigrain_data_production` to `tommos`
 
 ```
 cd tommos
