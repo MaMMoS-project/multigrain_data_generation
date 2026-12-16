@@ -69,17 +69,20 @@ cp ../multigrain_data_generation/tommos_historic_pixi/pixi.lock .
 ### Install `tommos` for cuda
 
 ```bash
+export PIXI_FROZEN=true
 pixi install -e cuda
 ```
 
 ## Pilot simulation workflow
 
+Before running the pilot simulation, complete the installation workflow exactly as described above. Continue in the same terminal session from the tommos directory.
+
+The pilot simulation evaluates a single material point (bsw_008116) across all ten reference microstructures using one GPU. It provides a first test of the complete simulation workflow, including the calculation of the ensemble-averaged hysteresis curve and the resulting extrinsic magnetic properties.
+
 ### Choose a material point
 
 ```bash
 workflow="$PWD/../multigrain_data_generation"
-
-export PIXI_FROZEN=true
 
 pixi run -e cuda python \
   "$workflow/intrinsic_parmater_samples/select_bsw_samples.py" \
