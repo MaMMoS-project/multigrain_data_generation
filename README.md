@@ -18,7 +18,7 @@ intrinsic triplet. In particular, the mesh-scale annotation is diagnostic and do
 
 The production sample-selection rule must be chosen only after validating the multigrain mesh resolution.
 
-## Production workflow
+## Installation workflow
 
 The following workflow is aimed to use on the MPSD HPC. We cannot guarantee that, due to possibly different software and hardware, that the same workflow functions on other HPC's.
 
@@ -70,6 +70,28 @@ cp ../multigrain_data_generation/tommos_historic_pixi/pixi.lock .
 
 ```bash
 pixi install -e cuda
+```
+
+## Pilot simulation workflow
+
+### Choose a material point
+
+```bash
+workflow="$PWD/../multigrain_data_generation"
+
+export PIXI_FROZEN=true
+
+pixi run -e cuda python \
+  "$workflow/intrinsic_parmater_samples/select_bsw_samples.py" \
+  --count 1 --policy all
+```
+
+### Run the simulation
+
+```bash
+SOLVER_REPO="$PWD" \
+RUNS_ROOT="$PWD/../multigrain_runs/pilot1" \
+sbatch --array=1 "$workflow/evaluate_materials/slurm/run_bsw_array_mpsd.slurm"
 ```
 
 
