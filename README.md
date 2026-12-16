@@ -39,7 +39,7 @@ git -C tommos checkout --detach ef4c0cef6e2aac2a26bad53624290bc32654f153
 ```bash
 cd tommos
 pixi install -e cuda
-
+```
 
 
 
