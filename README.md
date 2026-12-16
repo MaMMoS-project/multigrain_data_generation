@@ -124,6 +124,7 @@ The reference meshes and the scripts for simulation, analysis, and export live i
 
   These scripts are the reference entry points for the production simulations. Each GPU task processes the fixed structures for one material point sequentially on the MPSD cluster and writes the outputs used for aggregation and fusion.
 
+  - [submit_pilot.sh](evaluate_materials/slurm/submit_pilot.sh) submits a one-point GPU pilot on MPSD.
   - [submit_bsw_array_mpsd.sh](evaluate_materials/slurm/submit_bsw_array_mpsd.sh) submits the anisotropy-scaled array using [run_bsw_array_mpsd.slurm](evaluate_materials/slurm/run_bsw_array_mpsd.slurm).
   - [run_bsw_soft_magnets_fixed5T_array_mpsd.slurm](evaluate_materials/slurm/run_bsw_soft_magnets_fixed5T_array_mpsd.slurm) runs the fixed ±5 T protocol.
 
@@ -171,15 +172,40 @@ cd multigrain_reproduction
 git clone https://github.com/MaMMoS-project/multigrain_data_generation.git
 cd multigrain_data_generation
 ```
-### Install the pixi environment
+
+### Install the CUDA environment on MPSD
+
+Run from the workflow checkout on the MPSD login node. The GPU environment uses the Tommos revision pinned in [pixi.toml](pixi.toml) and the Linux CUDA dependencies recorded in [pixi.lock](pixi.lock).
+
+The lockfile requires Pixi 0.84.2 or newer. Check with `pixi --version`. If the cluster provides an older version, install 0.84.2 in your user directory for this workflow. [Pixi installation guide](https://pixi.prefix.dev/v0.84.2/installation/)
 
 ```bash
-pixi install --locked -e cuda
+curl -fsSL https://pixi.sh/install.sh | \
+  PIXI_VERSION=v0.84.2 PIXI_BIN_DIR="$HOME/.local/pixi-0.84.2/bin" PIXI_NO_PATH_UPDATE=1 sh
+export PATH="$HOME/.local/pixi-0.84.2/bin:$PATH"
+pixi --version
 ```
+
+```bash
+CMAKE_BUILD_PARALLEL_LEVEL=2 UV_CONCURRENT_BUILDS=1 \
+  pixi install --locked -e cuda --concurrent-solves 1 --concurrent-downloads 2
+```
+
+The installation requires only a CPU. Use an interactive CPU allocation if the native build needs more resources than the login node provides under the [MPSD HPC guidelines](https://computational-science.mpsd.mpg.de/docs/mpsd-hpc.html#interactive-use-of-hpc-nodes).
+
+### Run a one-point pilot on MPSD
+
+From the repository root on the MPSD login node, submit the pilot with one command.
+
+```bash
+./evaluate_materials/slurm/submit_pilot.sh
+```
+
+This submits one GPU job for material point `bsw_008116` and prints the Slurm job ID and a fresh `runs/pilot.*` directory. Slurm logs go in `logs/`. The completed simulation writes `ensemble_curve.csv` and `summary.csv` under `scaled/bsw_008116/`.
 
 ### Check the inputs locally
 
-From the repository root, use Python 3.12 and its standard library to rebuild the manifest and prepare one structure. The dry run writes the solver inputs and metadata without launching the solver.
+From the repository root, use Python 3.12 and its standard library to rebuild the manifest and prepare one structure. On MPSD, you can use `pixi run --locked -e cuda python` in place of `python3` below. The dry run writes the solver inputs and metadata without launching the solver.
 
 ```bash
 pilot_dir="runs/pilot50"
@@ -205,31 +231,7 @@ pixi install --locked
 pixi run --locked python -m unittest discover -s tests -v
 ```
 
-### Install the CUDA environment on MPSD
-
-Run from the workflow checkout on the MPSD login node. The GPU environment uses the Tommos revision pinned in [pixi.toml](pixi.toml) and the Linux CUDA dependencies recorded in [pixi.lock](pixi.lock).
-
-The lockfile requires Pixi 0.84.2 or newer. Check with `pixi --version`. If the cluster provides an older version, install 0.84.2 in your user directory for this workflow. [Pixi installation guide](https://pixi.prefix.dev/v0.84.2/installation/)
-
-```bash
-curl -fsSL https://pixi.sh/install.sh | \
-  PIXI_VERSION=v0.84.2 PIXI_BIN_DIR="$HOME/.local/pixi-0.84.2/bin" PIXI_NO_PATH_UPDATE=1 sh
-export PATH="$HOME/.local/pixi-0.84.2/bin:$PATH"
-pixi --version
-```
-
-```bash
-CMAKE_BUILD_PARALLEL_LEVEL=2 UV_CONCURRENT_BUILDS=1 \
-  pixi install --locked -e cuda --concurrent-solves 1 --concurrent-downloads 2
-```
-
-The install and dry run require only a CPU. Use an interactive CPU allocation if the native build needs more resources than the login node provides under the [MPSD HPC guidelines](https://computational-science.mpsd.mpg.de/docs/mpsd-hpc.html#interactive-use-of-hpc-nodes).
-
-Use `pixi run --locked -e cuda python` for the input preparation and dry-run commands above.
-
-Existing campaigns can set `SOLVER_REPO` explicitly to reuse the previously installed solver environment. The fixed-field script also accepts `PYTHON_BIN` as an override.
-
-### Run the anisotropy-scaled pilot on Slurm
+### Run a 50-point pilot on Slurm
 
 Submit from the MPSD login node with the workflow CUDA environment installed. The job runs `nvidia-smi` and the solver on its allocated GPU node. The scripts request one V100 GPU, four CPUs, and 64 GB of host memory per task. Adapt the partition, wall time, and concurrency to the available allocation.
 
@@ -247,6 +249,8 @@ ARRAY_SPEC='1-50%2' \
 ```
 
 Array task numbers are one-based selection row numbers, excluding the header. Each task reads the ID from the first column and loads its material parameters from the committed manifest. Use a fresh `RUNS_ROOT` for each change of field protocol, solver, or mesh. The batch scripts pass `--resume`, which treats an existing `isotrop.mh` as sufficient to reuse the structure result.
+
+Existing campaigns can set `SOLVER_REPO` explicitly to reuse a previously installed solver environment. The fixed-field script also accepts `PYTHON_BIN` as an override.
 
 ### Run the fixed-field pilot
 
