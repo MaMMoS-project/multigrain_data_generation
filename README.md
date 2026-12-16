@@ -20,6 +20,8 @@ The production sample-selection rule must be chosen only after validating the mu
 
 ## Production workflow
 
+The following workflow is aimed to use on the MPSD HPC. We cannot guarantee that, due to possibly different software and hardware, that the same workflow functions on other HPC's.
+
 ### Clone `tommos`
 
 ```bash
