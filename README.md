@@ -171,6 +171,11 @@ cd multigrain_reproduction
 git clone https://github.com/MaMMoS-project/multigrain_data_generation.git
 cd multigrain_data_generation
 ```
+### Install the pixi environment
+
+```bash
+pixi install --locked -e cuda
+```
 
 ### Check the inputs locally
 
