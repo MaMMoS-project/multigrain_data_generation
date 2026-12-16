@@ -17,4 +17,4 @@ scipy = "*"
 
 [pypi-dependencies]
 mammos-entity = ">=0.14,<0.15"
-tommos = { git = "https://github.com/MaMMoS-project/tommos.git", rev = "qef4c0cef6e2aac2a26bad53624290bc32654f153" }
+tommos = { git = "https://github.com/MaMMoS-project/tommos.git", rev = "ef4c0cef6e2aac2a26bad53624290bc32654f153" }
