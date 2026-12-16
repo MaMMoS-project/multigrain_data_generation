@@ -3,8 +3,14 @@ set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd -- "$script_dir/../.." && pwd)"
+solver_repo="${SOLVER_REPO:-$(dirname -- "$repo_dir")/tommos}"
 sample_id=bsw_008116
 manifest="$repo_dir/intrinsic_parmater_samples/bsw_intrinsic_manifest.csv"
+
+if [[ ! -x "$solver_repo/.pixi/envs/cuda/bin/python" ]]; then
+    echo "Install the CUDA environment in the Tommos checkout at $solver_repo first." >&2
+    exit 2
+fi
 
 mkdir -p "$repo_dir/runs"
 pilot_dir="$(mktemp -d "$repo_dir/runs/pilot.XXXXXX")"
@@ -24,7 +30,7 @@ ARRAY_SPEC=1 \
     SELECTION_FILE="$selection_file" \
     RUNS_ROOT="$pilot_dir/scaled" \
     LOG_DIR="$pilot_dir/logs" \
-    SOLVER_REPO= \
+    SOLVER_REPO="$solver_repo" \
     "$script_dir/submit_bsw_array_mpsd.sh"
 
 echo "Pilot directory: $pilot_dir"

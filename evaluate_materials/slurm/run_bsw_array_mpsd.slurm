@@ -17,23 +17,14 @@ if [[ -z "${SLURM_ARRAY_TASK_ID:-}" ]]; then
     exit 2
 fi
 
-SOLVER_REPO=${SOLVER_REPO:-}
-if [[ -z "${SOLVER_REPO}" && -z "${WORKFLOW_REPO:-}" ]] &&
-   [[ ! -f "${SLURM_SUBMIT_DIR}/evaluate_materials/run_bsw_material_point.py" ]]; then
-    SOLVER_REPO=${SLURM_SUBMIT_DIR}
-fi
-if [[ -n "${SOLVER_REPO}" ]]; then
-    PROJECT_PARENT=${PROJECT_PARENT:-$(dirname "${SOLVER_REPO}")}
-    WORKFLOW_REPO=${WORKFLOW_REPO:-${PROJECT_PARENT}/multigrain_data_generation}
-else
-    WORKFLOW_REPO=${WORKFLOW_REPO:-${SLURM_SUBMIT_DIR}}
-    PROJECT_PARENT=${PROJECT_PARENT:-$(dirname "${WORKFLOW_REPO}")}
-fi
+SOLVER_REPO=${SOLVER_REPO:-${SLURM_SUBMIT_DIR}}
+PROJECT_PARENT=${PROJECT_PARENT:-$(dirname "${SOLVER_REPO}")}
+WORKFLOW_REPO=${WORKFLOW_REPO:-${PROJECT_PARENT}/multigrain_data_generation}
 SELECTION_FILE=${SELECTION_FILE:-${WORKFLOW_REPO}/intrinsic_parmater_samples/bsw_selection.csv}
 SELECTION_NAME=$(basename "${SELECTION_FILE}" .csv)
 RUNS_ROOT=${RUNS_ROOT:-${PROJECT_PARENT}/multigrain_runs/${SELECTION_NAME}}
 
-if [[ -n "${SOLVER_REPO}" && ! -d "${SOLVER_REPO}" ]]; then
+if [[ ! -d "${SOLVER_REPO}" ]]; then
     echo "Solver repository not found: ${SOLVER_REPO}" >&2
     exit 2
 fi
@@ -65,22 +56,14 @@ echo "Job: ${SLURM_JOB_ID}"
 echo "Array task: ${SLURM_ARRAY_TASK_ID}"
 echo "Node: $(hostname)"
 echo "Sample: ${SAMPLE_ID}"
-if [[ -n "${SOLVER_REPO}" ]]; then
-    echo "Solver repository: ${SOLVER_REPO}"
-fi
+echo "Solver repository: ${SOLVER_REPO}"
 echo "Workflow repository: ${WORKFLOW_REPO}"
 echo "Selection: ${SELECTION_FILE}"
 echo "Runs root: ${RUNS_ROOT}"
 
-cd "${SOLVER_REPO:-${WORKFLOW_REPO}}"
-CUDA_PYTHON=(pixi run --locked -e cuda python)
-RUNNER_ARGS=(--sample-id "${SAMPLE_ID}")
-if [[ -n "${SOLVER_REPO}" ]]; then
-    git rev-parse HEAD
-    CUDA_PYTHON=(pixi run -e cuda python)
-    RUNNER_ARGS+=(--solver-repo "${SOLVER_REPO}")
-fi
-"${CUDA_PYTHON[@]}" -c 'import jax; print("JAX devices:", jax.devices())'
+cd "${SOLVER_REPO}"
+git rev-parse HEAD
+pixi run -e cuda python -c 'import jax; print("JAX devices:", jax.devices())'
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 
 GPU_LOG=${SAMPLE_RUN_DIR}/gpu_samples.csv
@@ -97,15 +80,16 @@ cleanup_gpu_monitor() {
 trap cleanup_gpu_monitor EXIT
 
 /usr/bin/time -v -o "${SAMPLE_RUN_DIR}/runner_time.txt" \
-    "${CUDA_PYTHON[@]}" "${WORKFLOW_REPO}/evaluate_materials/run_bsw_material_point.py" \
-    "${RUNNER_ARGS[@]}" \
+    pixi run -e cuda python "${WORKFLOW_REPO}/evaluate_materials/run_bsw_material_point.py" \
+    --sample-id "${SAMPLE_ID}" \
     --manifest "${WORKFLOW_REPO}/intrinsic_parmater_samples/bsw_intrinsic_manifest.csv" \
     --structures-dir "${WORKFLOW_REPO}/evaluate_materials/base_structures_h2" \
     --output-root "${RUNS_ROOT}" \
+    --solver-repo "${SOLVER_REPO}" \
     --resume
 
 /usr/bin/time -v -o "${SAMPLE_RUN_DIR}/analysis_time.txt" \
-    "${CUDA_PYTHON[@]}" "${WORKFLOW_REPO}/evaluate_materials/analyze_bsw_material_point.py" \
+    pixi run -e cuda python "${WORKFLOW_REPO}/evaluate_materials/analyze_bsw_material_point.py" \
     --run-dir "${SAMPLE_RUN_DIR}" \
     --demag-factor 0.3333333333333333
 

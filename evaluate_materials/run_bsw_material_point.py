@@ -10,11 +10,9 @@ import os
 import shutil
 import socket
 import subprocess
-import sys
 import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 from typing import Any
 
@@ -389,23 +387,6 @@ def git_commit(repository: Path | None) -> str | None:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def solver_revision(solver_repo: Path | None, executable: str) -> str | None:
-    """Get the source commit for an explicit checkout or this environment's Tommos."""
-    if solver_repo is not None:
-        return git_commit(solver_repo.resolve())
-
-    cli = shutil.which(executable)
-    local_cli = Path(sys.executable).with_name("tommos")
-    if cli is None or Path(cli).resolve() != local_cli.resolve():
-        return None
-
-    try:
-        direct_url = distribution("tommos").read_text("direct_url.json")
-        return json.loads(direct_url or "{}").get("vcs_info", {}).get("commit_id")
-    except (PackageNotFoundError, OSError, json.JSONDecodeError):
-        return None
-
-
 def write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
     """Atomically write JSON metadata.
 
@@ -471,7 +452,9 @@ def main() -> None:
         "tommos_command": command,
         "snapshot_every": 0,
         "workflow_commit": git_commit(REPOSITORY_ROOT),
-        "solver_commit": solver_revision(args.solver_repo, args.tommos_executable),
+        "solver_commit": git_commit(args.solver_repo.resolve())
+        if args.solver_repo
+        else None,
         "hostname": socket.gethostname(),
         "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
         "slurm_array_task_id": os.environ.get("SLURM_ARRAY_TASK_ID"),

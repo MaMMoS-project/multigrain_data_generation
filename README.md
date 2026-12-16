@@ -173,25 +173,17 @@ git clone https://github.com/MaMMoS-project/multigrain_data_generation.git
 cd multigrain_data_generation
 ```
 
-### Install the CUDA environment on MPSD
+### Clone and install Tommos on MPSD
 
-Run from the workflow checkout on the MPSD login node. The GPU environment uses the Tommos revision pinned in [pixi.toml](pixi.toml) and the Linux CUDA dependencies recorded in [pixi.lock](pixi.lock).
-
-The lockfile requires Pixi 0.84.2 or newer. Check with `pixi --version`. If the cluster provides an older version, install 0.84.2 in your user directory for this workflow. [Pixi installation guide](https://pixi.prefix.dev/v0.84.2/installation/)
+From the multigrain repository on the MPSD login node, clone Tommos next to it and install its CUDA environment.
 
 ```bash
-curl -fsSL https://pixi.sh/install.sh | \
-  PIXI_VERSION=v0.84.2 PIXI_BIN_DIR="$HOME/.local/pixi-0.84.2/bin" PIXI_NO_PATH_UPDATE=1 sh
-export PATH="$HOME/.local/pixi-0.84.2/bin:$PATH"
-pixi --version
+git clone https://github.com/MaMMoS-project/tommos.git ../tommos
+git -C ../tommos checkout --detach ef4c0cef6e2aac2a26bad53624290bc32654f153
+(cd ../tommos && pixi install -e cuda)
 ```
 
-```bash
-CMAKE_BUILD_PARALLEL_LEVEL=2 UV_CONCURRENT_BUILDS=1 \
-  pixi install --locked -e cuda --concurrent-solves 1 --concurrent-downloads 2
-```
-
-The installation requires only a CPU. Use an interactive CPU allocation if the native build needs more resources than the login node provides under the [MPSD HPC guidelines](https://computational-science.mpsd.mpg.de/docs/mpsd-hpc.html#interactive-use-of-hpc-nodes).
+If Pixi fails to resolve the pinned Tommos workspace on MPSD, the tested fallback is to set `platforms = ["linux-64"]` under `[tool.pixi.workspace]` and `python = "3.12.*"` under `[tool.pixi.dependencies]` in the Tommos `pyproject.toml`, then repeat the install.
 
 ### Run a one-point pilot on MPSD
 
@@ -205,7 +197,7 @@ This submits one GPU job for material point `bsw_008116` and prints the Slurm jo
 
 ### Check the inputs locally
 
-From the repository root, use Python 3.12 and its standard library to rebuild the manifest and prepare one structure. On MPSD, you can use `pixi run --locked -e cuda python` in place of `python3` below. The dry run writes the solver inputs and metadata without launching the solver.
+From the repository root, use Python 3.12 and its standard library to rebuild the manifest and prepare one structure. On MPSD, you can use `../tommos/.pixi/envs/cuda/bin/python` in place of `python3` below. The dry run writes the solver inputs and metadata without launching the solver.
 
 ```bash
 pilot_dir="runs/pilot50"
@@ -224,7 +216,7 @@ Expect 12,012 manifest rows, a matching committed manifest, and 50 selected IDs 
 
 The selector ranks IDs by a seeded SHA-256 digest. The manifest records the exchange length $\sqrt{2A/(\mu_0M_s^2)}$ and the anisotropy length $\sqrt{A/K_1}$. All points pass the 1 nm diagnostic, and 3,194 pass the default 2 nm diagnostic. `--policy mesh-scale` restricts the selection to points that pass the second flag. Establish mesh convergence on representative material points before using the flag as a production criterion.
 
-The [Pixi configuration](pixi.toml) targets macOS ARM64 and Linux x86-64. The [lockfile](pixi.lock) was generated with Pixi 0.84.2. Install the locked dependencies and run the workflow unit tests from the repository root.
+For local development and analysis, the [Pixi configuration](pixi.toml) targets macOS ARM64 and Linux x86-64. The [lockfile](pixi.lock) was generated with Pixi 0.84.2. Install the locked dependencies and run the workflow unit tests from the repository root.
 
 ```bash
 pixi install --locked
@@ -233,7 +225,7 @@ pixi run --locked python -m unittest discover -s tests -v
 
 ### Run a 50-point pilot on Slurm
 
-Submit from the MPSD login node with the workflow CUDA environment installed. The job runs `nvidia-smi` and the solver on its allocated GPU node. The scripts request one V100 GPU, four CPUs, and 64 GB of host memory per task. Adapt the partition, wall time, and concurrency to the available allocation.
+Submit from the MPSD login node with the Tommos CUDA environment installed. The job runs `nvidia-smi` and the solver on its allocated GPU node. The scripts request one V100 GPU, four CPUs, and 64 GB of host memory per task. Adapt the partition, wall time, and concurrency to the available allocation.
 
 Run the following from the workflow repository root after preparing the local pilot selection on the shared filesystem.
 
@@ -241,7 +233,8 @@ Run the following from the workflow repository root after preparing the local pi
 workflow_repo="$(pwd)"
 pilot_dir="$workflow_repo/runs/pilot50"
 
-ARRAY_SPEC='1-50%2' \
+SOLVER_REPO="$(dirname "$workflow_repo")/tommos" \
+  ARRAY_SPEC='1-50%2' \
   SELECTION_FILE="$pilot_dir/bsw_selection.csv" \
   RUNS_ROOT="$pilot_dir/scaled" \
   LOG_DIR="$pilot_dir/logs" \
@@ -254,10 +247,11 @@ Existing campaigns can set `SOLVER_REPO` explicitly to reuse a previously instal
 
 ### Run the fixed-field pilot
 
-Use the same workflow CUDA environment. The following selection contains the 56 pilot IDs. To run all 2,433 candidates, point `SELECTION_FILE` to the full candidate list and submit array ranges that cover its rows within the cluster's limits.
+Use the same Tommos CUDA environment. The following selection contains the 56 pilot IDs. To run all 2,433 candidates, point `SELECTION_FILE` to the full candidate list and submit array ranges that cover its rows within the cluster's limits.
 
 ```bash
-WORKFLOW_REPO="$workflow_repo" \
+SOLVER_REPO="$(dirname "$workflow_repo")/tommos" \
+  WORKFLOW_REPO="$workflow_repo" \
   SELECTION_FILE="$workflow_repo/intrinsic_parmater_samples/bsw_rj_below_0p95_pilot56.csv" \
   RUNS_ROOT="$pilot_dir/fixed5T" \
   sbatch --array=1-56%2 evaluate_materials/slurm/run_bsw_soft_magnets_fixed5T_array_mpsd.slurm
