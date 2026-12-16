@@ -20,6 +20,32 @@ The production sample-selection rule must be chosen only after validating the mu
 
 ## Production workflow
 
+### Clone `tommos`
+
+```bash
+mkdir multigrain_data_production
+cd multigrain_data_production
+git clone https://github.com/MaMMoS-project/tommos.git
+```
+
+### Use the following `tommos` commit
+
+```bash
+git -C tommos checkout --detach ef4c0cef6e2aac2a26bad53624290bc32654f153
+```
+
+### Install `tommos` for cuda
+
+```bash
+cd tommos
+pixi install -e cuda
+
+
+
+
+
+### old
+
 The production path is deliberately separate from the copied legacy scripts:
 
 1. Create the complete manifest as shown above.
